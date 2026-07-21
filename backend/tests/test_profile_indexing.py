@@ -469,7 +469,7 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         eval_response = await client.post("/api/v1/profile/retrieval-eval", headers=headers)
         assert eval_response.status_code == 200
         eval_body = eval_response.json()
-        assert eval_body["total"] == 14
+        assert eval_body["total"] == 17
         assert eval_body["passed"] + eval_body["failed"] == eval_body["total"]
         assert eval_body["pass_rate"] == round(eval_body["passed"] / eval_body["total"], 4)
         assert eval_body["failed_case_ids"] == [
@@ -504,6 +504,18 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert eval_cases["important_projects"]["passed"] is True
         assert eval_cases["older_relevant_work"]["selected_source_ids"][0] == "proj_legacy_reporting"
         assert eval_cases["older_relevant_work"]["passed"] is True
+        assert eval_cases["skill_project_relationship"]["category"] == "graph_advantage"
+        assert eval_cases["skill_project_relationship"]["expected_source_ids"] == ["proj_career_assistant"]
+        assert eval_cases["skill_project_relationship"]["selected_source_types"][0] in {"project", "skill"}
+        assert eval_cases["project_outcome_relationship"]["selected_source_ids"][0] == "proj_career_assistant"
+        assert eval_cases["education_to_career_trajectory"]["selected_source_ids"][:3] == [
+            "edu_state",
+            "exp_archive",
+            "exp_current",
+        ]
+        assert eval_body["category_results"]["graph_advantage"]["total"] == 3
+        assert eval_body["category_results"]["graph_advantage"]["passed"] == 2
+        assert eval_body["backend_summaries"]["postgres_pgvector"]["categories"]["graph_advantage"]["passed"] == 2
         assert eval_body["cases"][0]["question"]
         assert "actual_status" in eval_body["cases"][0]
         assert "expected_source_ids" in eval_body["cases"][0]

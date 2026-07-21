@@ -1,0 +1,12 @@
+# Optional isolated Cognee worker dependencies.
+#
+# Keep these out of the main TAARS backend environment. Cognee 1.4.0 requires
+# newer FastAPI, Uvicorn, OpenAI, SQLAlchemy, python-multipart, and httpx pins
+# than TAARS currently uses.
+fastapi==0.116.2
+uvicorn[standard]==0.34.0
+python-multipart==0.0.22
+openai==1.81.0
+sqlalchemy[asyncio]==2.0.39
+httpx==0.28.1
+cognee==1.4.0

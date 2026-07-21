@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Protocol
 
+import httpx
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -954,6 +955,41 @@ def _cognee_document_text(chunk: ProfileChunk) -> str:
     return f"TAARS_SOURCE {metadata}\n{chunk.text}"
 
 
+class CogneeWorkerClient:
+    """HTTP client for the isolated local Cognee worker."""
+
+    async def index(self, dataset: str, documents: list[str], node_set: list[str]) -> None:
+        async with httpx.AsyncClient(
+            base_url=settings.cognee_service_url,
+            timeout=settings.cognee_request_timeout_seconds,
+        ) as client:
+            response = await client.post(
+                "/index",
+                json={
+                    "dataset": dataset,
+                    "documents": documents,
+                    "node_set": node_set,
+                },
+            )
+            response.raise_for_status()
+
+    async def search(self, dataset: str, question: str, *, top_k: int) -> Any:
+        async with httpx.AsyncClient(
+            base_url=settings.cognee_service_url,
+            timeout=settings.cognee_request_timeout_seconds,
+        ) as client:
+            response = await client.post(
+                "/search",
+                json={
+                    "dataset": dataset,
+                    "question": question,
+                    "top_k": top_k,
+                },
+            )
+            response.raise_for_status()
+        return response.json().get("results", [])
+
+
 def _context_items(results: Any) -> list[tuple[str, Any]]:
     if isinstance(results, str):
         return [(results, results)]
@@ -1012,10 +1048,13 @@ def _candidate_from_context(
 
 
 class CogneeKnowledgeBackend:
-    """Cognee retrieval adapter; TAARS still owns final answer generation."""
+    """HTTP adapter for an isolated local Cognee worker."""
 
     name = "cognee"
     version = "cognee-chunks-v1"
+
+    def __init__(self, worker_client: CogneeWorkerClient | None = None) -> None:
+        self.worker_client = worker_client or CogneeWorkerClient()
 
     async def status(self, db: AsyncSession, owner_id: str) -> ProfileIndexStatusResponse:
         active = await get_active_snapshot(db, owner_id)
@@ -1047,17 +1086,15 @@ class CogneeKnowledgeBackend:
     async def index_snapshot(
         self, db: AsyncSession, snapshot: PublishedProfileSnapshot
     ) -> list[ProfileIndexChunk]:
-        try:
-            import cognee
-        except ImportError as exc:
-            raise ValueError("Cognee backend is selected but the cognee package is not installed.") from exc
-
         chunks = build_profile_chunks(snapshot.snapshot)
         dataset = _cognee_dataset_name(snapshot.owner_id, snapshot.version)
         documents = [_cognee_document_text(chunk) for chunk in chunks]
         if documents:
-            await cognee.add(documents, dataset_name=dataset, node_set=[snapshot.owner_id, f"profile_v{snapshot.version}"])
-            await cognee.cognify(datasets=[dataset], incremental_loading=False)
+            await self.worker_client.index(
+                dataset,
+                documents,
+                [snapshot.owner_id, f"profile_v{snapshot.version}"],
+            )
         _COGNEE_INDEXED_DATASETS[snapshot.owner_id] = {
             "snapshot_version": snapshot.version,
             "backend_version": self.version,
@@ -1092,12 +1129,6 @@ class CogneeKnowledgeBackend:
     async def retrieve_debug(
         self, db: AsyncSession, owner_id: str, question: str, *, limit: int = 3
     ) -> RetrievalDebugResult:
-        try:
-            import cognee
-            from cognee import SearchType
-        except ImportError as exc:
-            raise ValueError("Cognee backend is selected but the cognee package is not installed.") from exc
-
         snapshot = await get_active_snapshot(db, owner_id)
         if snapshot is None:
             raise ValueError("Publish and index a profile before using Cognee retrieval.")
@@ -1107,13 +1138,7 @@ class CogneeKnowledgeBackend:
         indexed = _COGNEE_INDEXED_DATASETS.get(owner_id)
         if indexed is None or indexed["snapshot_version"] != snapshot.version:
             raise ValueError("Index the published profile with Cognee before using Cognee retrieval.")
-        results = await cognee.search(
-            question,
-            query_type=SearchType.CHUNKS,
-            datasets=[dataset],
-            top_k=max(limit * 4, limit),
-            only_context=True,
-        )
+        results = await self.worker_client.search(dataset, question, top_k=max(limit * 4, limit))
         candidates = [
             candidate
             for index, (context, raw_result) in enumerate(_context_items(results), start=1)

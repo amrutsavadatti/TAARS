@@ -103,6 +103,7 @@ class RetrievalDebugResponse(BaseModel):
 
 class RetrievalEvalCaseResponse(BaseModel):
     id: str
+    category: str
     question: str
     expected_status: AnswerStatus
     actual_status: AnswerStatus
@@ -120,6 +121,7 @@ class RetrievalEvalCaseResponse(BaseModel):
 class RetrievalEvalBackendCaseResponse(BaseModel):
     backend_name: str
     backend_version: str
+    category: str
     passed: bool
     actual_status: AnswerStatus | str
     selected_source_ids: list[str]
@@ -127,7 +129,28 @@ class RetrievalEvalBackendCaseResponse(BaseModel):
     top_candidate_title: str | None
     top_candidate_source_type: str | None
     top_candidate_relevance: float | None
+    latency_ms: float | None = None
     error: str | None = None
+
+
+class RetrievalEvalCategorySummary(BaseModel):
+    category: str
+    total: int
+    passed: int
+    failed: int
+    pass_rate: float
+
+
+class RetrievalEvalBackendSummary(BaseModel):
+    backend_name: str
+    backend_version: str
+    total: int
+    passed: int
+    failed: int
+    pass_rate: float
+    errors: int
+    average_latency_ms: float | None = None
+    categories: dict[str, RetrievalEvalCategorySummary] = Field(default_factory=dict)
 
 
 class RetrievalEvalResponse(BaseModel):
@@ -138,3 +161,5 @@ class RetrievalEvalResponse(BaseModel):
     failed_case_ids: list[str]
     cases: list[RetrievalEvalCaseResponse]
     backend_results: dict[str, list[RetrievalEvalBackendCaseResponse]] = Field(default_factory=dict)
+    category_results: dict[str, RetrievalEvalCategorySummary] = Field(default_factory=dict)
+    backend_summaries: dict[str, RetrievalEvalBackendSummary] = Field(default_factory=dict)

@@ -191,6 +191,13 @@ h2 {
   margin-top: 18px;
 }
 
+.eval-summary-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
 .metric-card {
   background: #fff;
   border: 1px solid #e5e7eb;
@@ -198,6 +205,19 @@ h2 {
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
   padding: 20px;
   text-align: left;
+}
+
+.metric-card.compact {
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 14px;
+}
+
+.metric-card small {
+  color: #64748b;
+  display: block;
+  font-size: 12px;
+  margin-top: 8px;
 }
 
 .metric-button {
@@ -1169,6 +1189,7 @@ select:focus {
   .grid.two,
   .grid.three,
   .grid.four,
+  .eval-summary-grid,
   .backend-eval-grid,
   .metric-grid {
     grid-template-columns: 1fr;

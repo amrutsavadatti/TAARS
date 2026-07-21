@@ -10,7 +10,6 @@ pydantic[email]==2.10.6
 # Embeddings / LLM providers
 openai==1.54.4
 anthropic==0.39.0
-cognee==1.4.0
 
 # Cache / sessions
 redis==5.2.0          # redis-py works with Valkey (same protocol)

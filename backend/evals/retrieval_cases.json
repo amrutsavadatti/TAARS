@@ -1,6 +1,7 @@
 [
   {
     "id": "backend_experience",
+    "category": "direct",
     "question": "What backend experience does Amrut have?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["exp_current"],
@@ -8,6 +9,7 @@
   },
   {
     "id": "projects",
+    "category": "direct",
     "question": "What projects has Amrut built?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["proj_career_assistant"],
@@ -15,6 +17,7 @@
   },
   {
     "id": "current_role",
+    "category": "currentness",
     "question": "What is Amrut's current role?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["exp_current"],
@@ -22,6 +25,7 @@
   },
   {
     "id": "postgresql_skill",
+    "category": "direct",
     "question": "What PostgreSQL skills does Amrut have?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["skill_backend"],
@@ -29,6 +33,7 @@
   },
   {
     "id": "education",
+    "category": "direct",
     "question": "Where did Amrut study?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["edu_state"],
@@ -36,6 +41,7 @@
   },
   {
     "id": "career_chronology",
+    "category": "chronology",
     "question": "Walk me through Amrut's career.",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["edu_state", "exp_archive", "exp_current"],
@@ -43,6 +49,7 @@
   },
   {
     "id": "before_current_role",
+    "category": "chronology",
     "question": "What did Amrut do before his current role?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["exp_archive"],
@@ -50,6 +57,7 @@
   },
   {
     "id": "broad_summary",
+    "category": "broad_summary",
     "question": "What should I know about Amrut?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["exp_current", "proj_career_assistant", "ach_platform_quality"],
@@ -57,6 +65,7 @@
   },
   {
     "id": "featured_work",
+    "category": "broad_summary",
     "question": "What featured work should I look at first?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["exp_current", "proj_career_assistant", "ach_platform_quality"],
@@ -64,6 +73,7 @@
   },
   {
     "id": "current_projects",
+    "category": "currentness",
     "question": "What current projects should I know about?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["proj_career_assistant"],
@@ -71,6 +81,7 @@
   },
   {
     "id": "important_projects",
+    "category": "broad_summary",
     "question": "Tell me about Amrut's most important projects.",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["proj_career_assistant"],
@@ -78,6 +89,7 @@
   },
   {
     "id": "archive_backend_work",
+    "category": "relationship",
     "question": "What backend work did Amrut do at Archive Corp?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["exp_archive"],
@@ -85,13 +97,39 @@
   },
   {
     "id": "older_relevant_work",
+    "category": "relationship",
     "question": "What older reporting project work is still relevant?",
     "expected_status": "SUPPORTED",
     "expected_source_ids": ["proj_legacy_reporting"],
     "expected_source_types": ["project"]
   },
   {
+    "id": "skill_project_relationship",
+    "category": "graph_advantage",
+    "question": "Which project demonstrates Amrut's backend systems skills?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["proj_career_assistant"],
+    "expected_source_types": ["project", "skill"]
+  },
+  {
+    "id": "project_outcome_relationship",
+    "category": "graph_advantage",
+    "question": "Which work connects Amrut's retrieval contract project to product-team trust?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["proj_career_assistant"],
+    "expected_source_types": ["project", "achievement"]
+  },
+  {
+    "id": "education_to_career_trajectory",
+    "category": "graph_advantage",
+    "question": "How does Amrut's education connect to his backend engineering trajectory?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["edu_state", "exp_archive", "exp_current"],
+    "expected_source_types": ["education", "experience"]
+  },
+  {
     "id": "off_topic_recipe",
+    "category": "scope",
     "question": "Can you write a pancake recipe for twelve people?",
     "expected_status": "UNANSWERABLE",
     "expected_source_types": []

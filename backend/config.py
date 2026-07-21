@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     retrieval_backend: Literal["postgres_pgvector", "cognee", "ab"] = "postgres_pgvector"
     retrieval_ab_salt: str = "taars-retrieval-ab-v1"
     cognee_dataset_prefix: str = "taars_profile"
+    cognee_service_url: str = "http://localhost:8765"
+    cognee_request_timeout_seconds: float = Field(default=60.0, ge=1.0, le=600.0)
 
     # --- Ingestion ---
     max_upload_size_mb: int = 10

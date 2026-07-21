@@ -4,6 +4,7 @@ import importlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -95,3 +96,66 @@ async def test_retrieval_eval_reports_side_by_side_backend_results(tmp_path, mon
     assert len(result.backend_results["cognee"]) == result.total
     assert all(item.passed for item in result.backend_results["postgres_pgvector"])
     assert any(not item.passed for item in result.backend_results["cognee"])
+
+
+@pytest.mark.asyncio
+async def test_cognee_backend_calls_isolated_worker(monkeypatch):
+    from backend import knowledge_backend
+    from backend.config import settings
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    class FakeWorkerClient:
+        async def index(self, dataset: str, documents: list[str], node_set: list[str]) -> None:
+            calls.append(("index", dataset, documents, node_set))
+
+        async def search(self, dataset: str, question: str, *, top_k: int):
+            calls.append(("search", dataset, question, top_k))
+            return [question]
+
+    snapshot = SimpleNamespace(
+        owner_id="owner_1",
+        version=7,
+        snapshot={
+            "owner_name": "Test Owner",
+            "projects": [
+                {
+                    "id": "proj_worker",
+                    "name": "Worker project",
+                    "summary": "Built a Cognee worker boundary for retrieval experiments.",
+                    "outcome": "Kept Cognee dependencies isolated from the main app.",
+                }
+            ],
+        },
+    )
+
+    async def fake_active_snapshot(db, owner_id: str):
+        return snapshot
+
+    monkeypatch.setattr(settings, "cognee_service_url", "http://worker.test")
+    monkeypatch.setattr(settings, "cognee_request_timeout_seconds", 12.0)
+    monkeypatch.setattr(knowledge_backend, "get_active_snapshot", fake_active_snapshot)
+    knowledge_backend._COGNEE_INDEXED_DATASETS.clear()
+
+    backend = knowledge_backend.CogneeKnowledgeBackend(worker_client=FakeWorkerClient())
+    await backend.index_snapshot(None, snapshot)
+    debug = await backend.retrieve_debug(
+        None,
+        "owner_1",
+        "How did the Cognee worker boundary isolate dependencies?",
+        limit=3,
+    )
+
+    assert calls[0][0] == "index"
+    assert calls[1][0] == "search"
+    assert debug.candidates[0].source_id == "proj_worker"

@@ -68,8 +68,32 @@ Retrieval knobs for the active answer engine:
 - `RETRIEVAL_BACKEND`: `postgres_pgvector` (default), `cognee`, or `ab`
 - `RETRIEVAL_AB_SALT`: stable salt used for session-level A/B assignment
 - `COGNEE_DATASET_PREFIX`: dataset name prefix for Cognee profile snapshots
+- `COGNEE_SERVICE_URL`: local isolated Cognee worker URL, default `http://localhost:8765`
 
 When `RETRIEVAL_BACKEND=ab`, chat sessions are deterministically assigned to either pgvector or Cognee by `session_id`. Retrieval eval reports side-by-side backend results while answer generation stays in TAARS.
+
+Cognee runs outside the main TAARS backend environment so its dependency stack does not force FastAPI, OpenAI, SQLAlchemy, or httpx upgrades into the product server. Start it from a separate virtualenv:
+
+```bash
+python -m venv .venv-cognee
+source .venv-cognee/bin/activate
+pip install -r requirements-cognee-worker.txt
+uvicorn scripts.cognee_worker:app --host 127.0.0.1 --port 8765
+```
+
+Validate the TAARS-to-worker path before running an A/B:
+
+```bash
+.venv/bin/python scripts/validate_cognee_local.py --worker-health
+```
+
+With a local API already running under `RETRIEVAL_BACKEND=ab`, run the full local smoke:
+
+```bash
+.venv/bin/python scripts/validate_cognee_local.py --index --eval
+```
+
+The eval response includes category summaries, including `graph_advantage`, so pgvector and Cognee can be compared on relationship and trajectory questions instead of only the aggregate pass rate.
 
 ## Development
 

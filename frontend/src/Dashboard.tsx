@@ -241,6 +241,7 @@ interface RetrievalDebugResponse {
 
 interface RetrievalEvalCase {
   id: string;
+  category: string;
   question: string;
   expected_status: AskResponse["status"];
   actual_status: AskResponse["status"];
@@ -258,6 +259,7 @@ interface RetrievalEvalCase {
 interface RetrievalEvalBackendCase {
   backend_name: string;
   backend_version: string;
+  category: string;
   passed: boolean;
   actual_status: AskResponse["status"] | "ERROR";
   selected_source_ids: string[];
@@ -265,7 +267,28 @@ interface RetrievalEvalBackendCase {
   top_candidate_title: string | null;
   top_candidate_source_type: string | null;
   top_candidate_relevance: number | null;
+  latency_ms: number | null;
   error: string | null;
+}
+
+interface RetrievalEvalCategorySummary {
+  category: string;
+  total: number;
+  passed: number;
+  failed: number;
+  pass_rate: number;
+}
+
+interface RetrievalEvalBackendSummary {
+  backend_name: string;
+  backend_version: string;
+  total: number;
+  passed: number;
+  failed: number;
+  pass_rate: number;
+  errors: number;
+  average_latency_ms: number | null;
+  categories: Record<string, RetrievalEvalCategorySummary>;
 }
 
 interface RetrievalEvalResponse {
@@ -276,6 +299,8 @@ interface RetrievalEvalResponse {
   failed_case_ids: string[];
   cases: RetrievalEvalCase[];
   backend_results: Record<string, RetrievalEvalBackendCase[]>;
+  category_results: Record<string, RetrievalEvalCategorySummary>;
+  backend_summaries: Record<string, RetrievalEvalBackendSummary>;
 }
 
 interface EvidenceSourceTypeMetric {
@@ -847,6 +872,10 @@ function formatPercent(value: number): string {
 }
 
 function sourceTypeLabel(value: string): string {
+  return value.replace(/_/g, " ");
+}
+
+function categoryLabel(value: string): string {
   return value.replace(/_/g, " ");
 }
 
@@ -2448,7 +2477,7 @@ function RetrievalDebugView({
               <article className={item.passed ? "eval-row passed" : "eval-row failed"} key={item.id}>
                 <div>
                   <h3>{item.question}</h3>
-                  <p>{item.expected_status} expected · {item.actual_status} actual</p>
+                  <p>{categoryLabel(item.category)} · {item.expected_status} expected · {item.actual_status} actual</p>
                   <p className="muted">
                     Top: {item.top_candidate_title || "None"}
                     {item.top_candidate_relevance !== null ? ` · ${scoreLabel(item.top_candidate_relevance)}` : ""}
@@ -2458,16 +2487,34 @@ function RetrievalDebugView({
               </article>
             ))}
           </div>
+          {Object.keys(evalResult.category_results ?? {}).length > 0 && (
+            <div className="eval-summary-grid">
+              {Object.entries(evalResult.category_results).map(([category, summary]) => (
+                <article className="metric-card compact" key={category}>
+                  <p>{categoryLabel(category)}</p>
+                  <strong>{summary.passed}/{summary.total}</strong>
+                  <span>{formatPercent(summary.pass_rate)} pass rate</span>
+                </article>
+              ))}
+            </div>
+          )}
           {Object.keys(evalResult.backend_results ?? {}).length > 0 && (
             <div className="backend-eval-grid">
               {Object.entries(evalResult.backend_results).map(([backend, cases]) => {
                 const passed = cases.filter((item) => item.passed).length;
                 const errored = cases.filter((item) => item.error).length;
+                const summary = evalResult.backend_summaries?.[backend];
                 return (
                   <article className="metric-card" key={backend}>
                     <p>{backend}</p>
                     <strong>{passed}/{cases.length}</strong>
-                    <span>{errored ? `${errored} error${errored === 1 ? "" : "s"}` : cases[0]?.backend_version || "No version"}</span>
+                    <span>
+                      {errored ? `${errored} error${errored === 1 ? "" : "s"}` : cases[0]?.backend_version || "No version"}
+                      {summary?.average_latency_ms !== null && summary?.average_latency_ms !== undefined ? ` · ${summary.average_latency_ms} ms avg` : ""}
+                    </span>
+                    {summary?.categories?.graph_advantage && (
+                      <small>Graph advantage: {summary.categories.graph_advantage.passed}/{summary.categories.graph_advantage.total}</small>
+                    )}
                   </article>
                 );
               })}

@@ -262,11 +262,15 @@ Current state:
 - Retrieval eval reports side-by-side backend results for pgvector and Cognee when Cognee/A-B mode is enabled.
 - The dashboard shows per-backend eval pass counts.
 - Answer metadata records retrieval experiment mode, assignment salt, backend, and backend version.
+- Cognee runs behind an optional isolated local worker so its dependency stack does not force upgrades into the main TAARS backend.
+- A local Cognee validation script checks TAARS configuration, optional worker health, and can run index/eval smoke tests against a local TAARS API.
+- Retrieval eval cases are categorized, with `graph_advantage` cases for skill-project, project-outcome, and education-to-career relationship questions.
+- Retrieval eval responses and the dashboard expose category summaries, per-backend summaries, and per-backend retrieval latency.
 
 Remaining work:
 
-- Harden Cognee operational setup, credentials, and dataset lifecycle cleanup.
-- Add latency, token, and cost comparison metrics to the quality dashboard.
+- Harden Cognee worker packaging, credentials, process supervision, and dataset lifecycle cleanup beyond the local worker/API smoke.
+- Add token and cost comparison metrics to the quality dashboard.
 
 ## Dependency Graph
 
