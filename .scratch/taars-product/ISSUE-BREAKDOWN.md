@@ -10,10 +10,10 @@ This breakdown turns the phase-one PRD into tracer-bullet issues. Each slice del
 
 - Slice 1 is done: the repo has an end-to-end profile publish, index, ask, evidence metadata, and widget chat test path.
 - Slice 2 is mostly done: versioned drafts/snapshots, validation, stale-index behavior, atomic activation, and rollback are implemented; required qualitative outcomes and required project dates still need tightening.
-- Slices 3, 5, 6, 7, 8, and 9 have partial implementation, with slice 7/9 retrieval-quality basics now implemented.
+- Slices 3, 5, 6, 7, 8, and 9 have partial implementation, with slice 7/9 retrieval-quality basics and first-pass ranking/chunking now implemented.
 - Slices 4 and 10 are not done.
 
-The current highest-value next slice after this is ranking/chunking quality: make retrieval more precise with passage-level chunks and ranking signals before starting Cognee.
+The current highest-value next slice after this is deeper chronology and owner-emphasis behavior: make broad/current/trajectory questions reliably choose representative evidence before starting Cognee.
 
 ## Proposed Slices
 
@@ -112,10 +112,10 @@ Implemented:
 
 - Profile sections include achievements, approved personal topics, visibility, and display ordering.
 - Private projects and unapproved personal topics are excluded from indexing.
+- Featured state, display order, and answer priority are now preserved into profile chunks and used as bounded retrieval ranking signals.
 
 Remaining work:
 
-- Featured state and answer priority are not yet meaningful retrieval ranking signals.
 - Broad-question ranking does not yet reflect owner-selected emphasis.
 
 ### 6. Preserve Conversation Continuity and Expose Transcripts
@@ -211,6 +211,9 @@ Implemented:
 - Retrieval eval responses include pass rate and failed case ids.
 - Analytics summary includes quality score, weak conversation count, high-friction conversation count, and open gap count.
 - The dashboard surfaces quality score, weak conversations, eval pass rate, and unsupported subquestions.
+- Long profile records are split into passage-level chunks while preserving source ids.
+- Retrieval ranking now includes intent-aware source-type boosts, currentness boosts, featured/display-order/answer-priority boosts, and a bumped backend version.
+- Retrieval eval responses include selected and expected source ids, using exact ids when eval fixtures provide them.
 
 Remaining work:
 

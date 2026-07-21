@@ -76,7 +76,9 @@ def normalize_experiences(experiences: list[ExperienceInput]) -> list[dict[str, 
                 "is_current": exp.is_current,
                 "summary": _clean(exp.summary),
                 "outcome": _clean(exp.outcome),
+                "featured": exp.featured,
                 "display_order": exp.display_order if exp.display_order is not None else index,
+                "answer_priority": exp.answer_priority if exp.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)
@@ -106,6 +108,7 @@ def normalize_projects(projects: list[ProjectInput]) -> list[dict[str, Any]]:
                 "featured": project.featured,
                 "visibility": project.visibility,
                 "display_order": project.display_order if project.display_order is not None else index,
+                "answer_priority": project.answer_priority if project.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)
@@ -124,6 +127,7 @@ def normalize_skills(skills: list[SkillInput]) -> list[dict[str, Any]]:
                 "context": _clean(skill.context),
                 "evidence": _clean(skill.evidence),
                 "display_order": skill.display_order if skill.display_order is not None else index,
+                "answer_priority": skill.answer_priority if skill.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)
@@ -147,6 +151,7 @@ def normalize_education(education: list[EducationInput]) -> list[dict[str, Any]]
                 "summary": _clean(item.summary),
                 "outcome": _clean(item.outcome),
                 "display_order": item.display_order if item.display_order is not None else index,
+                "answer_priority": item.answer_priority if item.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)
@@ -166,6 +171,7 @@ def normalize_achievements(achievements: list[AchievementInput]) -> list[dict[st
                 "year": item.year,
                 "featured": item.featured,
                 "display_order": item.display_order if item.display_order is not None else index,
+                "answer_priority": item.answer_priority if item.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)
@@ -189,6 +195,7 @@ def normalize_certifications(certifications: list[CertificationInput]) -> list[d
                 "summary": _clean(item.summary),
                 "evidence": _clean(item.evidence),
                 "display_order": item.display_order if item.display_order is not None else index,
+                "answer_priority": item.answer_priority if item.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)
@@ -205,6 +212,7 @@ def normalize_personal_topics(topics: list[PersonalTopicInput]) -> list[dict[str
                 "detail": _clean(topic.detail),
                 "approved": topic.approved,
                 "display_order": topic.display_order if topic.display_order is not None else index,
+                "answer_priority": topic.answer_priority if topic.answer_priority is not None else index,
             }
         )
     return sorted(normalized, key=_sort_key)

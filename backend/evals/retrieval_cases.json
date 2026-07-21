@@ -3,13 +3,29 @@
     "id": "backend_experience",
     "question": "What backend experience does Amrut have?",
     "expected_status": "SUPPORTED",
+    "expected_source_ids": ["exp_current"],
     "expected_source_types": ["experience", "project", "skill"]
   },
   {
     "id": "projects",
     "question": "What projects has Amrut built?",
     "expected_status": "SUPPORTED",
+    "expected_source_ids": ["proj_career_assistant"],
     "expected_source_types": ["project"]
+  },
+  {
+    "id": "current_role",
+    "question": "What is Amrut's current role?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["exp_current"],
+    "expected_source_types": ["experience"]
+  },
+  {
+    "id": "postgresql_skill",
+    "question": "What PostgreSQL skills does Amrut have?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["skill_backend"],
+    "expected_source_types": ["skill"]
   },
   {
     "id": "education",

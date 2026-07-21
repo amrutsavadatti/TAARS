@@ -20,7 +20,9 @@ class ExperienceInput(BaseModel):
     is_current: bool = False
     summary: str = ""
     outcome: str = ""
+    featured: bool = False
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class ProjectInput(BaseModel):
@@ -44,6 +46,7 @@ class ProjectInput(BaseModel):
     featured: bool = False
     visibility: Literal["public", "private"] = "public"
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class SkillInput(BaseModel):
@@ -56,6 +59,7 @@ class SkillInput(BaseModel):
     context: str = ""
     evidence: str = ""
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class EducationInput(BaseModel):
@@ -73,6 +77,7 @@ class EducationInput(BaseModel):
     summary: str = ""
     outcome: str = ""
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class AchievementInput(BaseModel):
@@ -86,6 +91,7 @@ class AchievementInput(BaseModel):
     year: int | None = Field(default=None, ge=1900, le=2500)
     featured: bool = False
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class CertificationInput(BaseModel):
@@ -103,6 +109,7 @@ class CertificationInput(BaseModel):
     summary: str = ""
     evidence: str = ""
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class PersonalTopicInput(BaseModel):
@@ -113,6 +120,7 @@ class PersonalTopicInput(BaseModel):
     detail: str = ""
     approved: bool = True
     display_order: int = 0
+    answer_priority: int = 0
 
 
 class ProfileDraftInput(BaseModel):

@@ -7,6 +7,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from backend.knowledge_backend import build_profile_chunks
+
 
 def _fresh_backend_modules() -> None:
     for name in list(sys.modules):
@@ -19,6 +21,7 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
         "owner_name": "Test Owner",
         "experiences": [
             {
+                "id": "exp_current",
                 "organization": "Beta Labs",
                 "role": "Principal Platform Lead",
                 "start_month": 7,
@@ -27,10 +30,25 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "summary": "Leads backend platform development using FastAPI and PostgreSQL.",
                 "outcome": "Created reliable backend APIs for product teams.",
                 "display_order": 0,
+                "answer_priority": 0,
+                "featured": True,
+            },
+            {
+                "id": "exp_archive",
+                "organization": "Archive Corp",
+                "role": "Backend Engineer",
+                "start_month": 1,
+                "start_year": 2020,
+                "end_month": 6,
+                "end_year": 2022,
+                "summary": "Built backend services for internal reporting with PostgreSQL.",
+                "outcome": "Supported reporting workflows before the current platform role.",
+                "display_order": 1,
             }
         ],
         "projects": [
             {
+                "id": "proj_career_assistant",
                 "name": "Career assistant",
                 "summary": "Built a canonical profile workflow and retrieval contract for evidenced career answers.",
                 "problem": "Visitors needed evidence-backed answers about backend systems work.",
@@ -42,8 +60,11 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "end_month": 6,
                 "end_year": 2024,
                 "display_order": 0,
+                "answer_priority": 0,
+                "featured": True,
             },
             {
+                "id": "proj_private_launch",
                 "name": "Private launch plan",
                 "summary": "Prepared confidential launch sequencing and rollout documentation.",
                 "problem": "Internal launch sequencing needed documentation.",
@@ -60,6 +81,7 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
         ],
         "skills": [
             {
+                "id": "skill_backend",
                 "name": "Backend systems",
                 "category": "Engineering",
                 "aliases": ["APIs", "PostgreSQL"],
@@ -88,6 +110,47 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
     published = await client.post("/api/v1/profile/publish", headers=headers)
     assert published.status_code == 200
     return save.json(), published.json()
+
+
+def test_long_profile_records_are_split_into_passage_chunks():
+    chunks = build_profile_chunks({
+        "experiences": [
+            {
+                "id": "exp_long",
+                "organization": "Beta Labs",
+                "role": "Platform Lead",
+                "summary": (
+                    "Built profile APIs for owner-reviewed career facts. "
+                    "Created retrieval diagnostics for evidence scoring. "
+                    "Improved content gap analytics for partial answers. "
+                    "Documented quality metrics for dashboard review."
+                ),
+                "outcome": "Made profile quality easier to inspect.",
+                "display_order": 0,
+            }
+        ]
+    })
+
+    assert len(chunks) >= 2
+    assert {chunk.source_id for chunk in chunks} == {"exp_long"}
+    assert {chunk.metadata["passage_index"] for chunk in chunks} == set(range(len(chunks)))
+    assert all(chunk.metadata["source_record_id"] == "exp_long" for chunk in chunks)
+
+    unpunctuated_chunks = build_profile_chunks({
+        "projects": [
+            {
+                "id": "proj_long",
+                "name": "Long project",
+                "summary": " ".join(f"token{index}" for index in range(90)),
+                "problem": "Long text needed passage splitting",
+                "contribution": "Created a long unpunctuated test record",
+                "outcome": "Made token-window fallback visible",
+                "display_order": 0,
+            }
+        ]
+    })
+    assert len(unpunctuated_chunks) >= 2
+    assert {chunk.metadata["source_record_id"] for chunk in unpunctuated_chunks} == {"proj_long"}
 
 
 @pytest.mark.asyncio
@@ -123,12 +186,15 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert indexed_body["published_version"] == 1
         assert indexed_body["candidate_version"] is None
         assert indexed_body["indexed_version"] == 1
-        assert indexed_body["indexed_backend_version"] == "profile-hash-384-v3"
+        assert indexed_body["indexed_backend_version"] == "profile-hash-384-v4"
         assert indexed_body["requested_embedding_provider"] == "openai"
         assert indexed_body["actual_embedding_provider"] == "hash"
         assert indexed_body["embedding_fallback_used"] is True
         assert indexed_body["last_embedding_error"] is None
         assert indexed_body["chunk_count"] >= 3
+        assert indexed_body["chunk_count"] > (
+            len(saved["experiences"]) + len(saved["projects"]) + len(saved["skills"])
+        )
         assert {chunk["source_id"] for chunk in indexed_body["chunks"]} >= {
             published_v1["snapshot"]["experiences"][0]["id"],
             project_id,
@@ -180,6 +246,25 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert 0 <= top_candidate["lexical_overlap"] <= 1
         assert 0 <= top_candidate["final_relevance"] <= 1
 
+        current_role_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What is Test Owner's current role?"},
+            headers=headers,
+        )
+        assert current_role_debug.status_code == 200
+        current_role_body = current_role_debug.json()
+        assert current_role_body["candidates"][0]["source_id"] == published_v1["snapshot"]["experiences"][0]["id"]
+        assert current_role_body["candidates"][0]["metadata"]["is_current"] is True
+
+        skill_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What PostgreSQL skills does Test Owner have?"},
+            headers=headers,
+        )
+        assert skill_debug.status_code == 200
+        skill_body = skill_debug.json()
+        assert skill_body["candidates"][0]["source_type"] == "skill"
+
         weather_debug = await client.post(
             "/api/v1/profile/retrieval-debug",
             json={"question": "What is weather at Amrut's current location?"},
@@ -211,14 +296,23 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         eval_response = await client.post("/api/v1/profile/retrieval-eval", headers=headers)
         assert eval_response.status_code == 200
         eval_body = eval_response.json()
-        assert eval_body["total"] == 4
-        assert eval_body["passed"] + eval_body["failed"] == 4
+        assert eval_body["total"] == 6
+        assert eval_body["passed"] + eval_body["failed"] == eval_body["total"]
         assert eval_body["pass_rate"] == round(eval_body["passed"] / eval_body["total"], 4)
         assert eval_body["failed_case_ids"] == [
             case["id"] for case in eval_body["cases"] if not case["passed"]
         ]
+        eval_cases = {case["id"]: case for case in eval_body["cases"]}
+        assert eval_cases["current_role"]["expected_source_ids"] == ["exp_current"]
+        assert eval_cases["current_role"]["selected_source_ids"][0] == "exp_current"
+        assert eval_cases["current_role"]["passed"] is True
+        assert eval_cases["postgresql_skill"]["expected_source_ids"] == ["skill_backend"]
+        assert eval_cases["postgresql_skill"]["selected_source_ids"][0] == "skill_backend"
+        assert eval_cases["postgresql_skill"]["passed"] is True
         assert eval_body["cases"][0]["question"]
         assert "actual_status" in eval_body["cases"][0]
+        assert "expected_source_ids" in eval_body["cases"][0]
+        assert "selected_source_ids" in eval_body["cases"][0]
 
         skills_answer = await client.post(
             "/api/v1/ask",

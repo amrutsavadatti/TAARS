@@ -20,10 +20,22 @@ from backend.profile_service import get_active_snapshot, get_candidate_snapshot
 
 EMBEDDING_DIMENSION = 384
 TOKEN_RE = re.compile(r"[a-zA-Z0-9+#.]+")
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+PASSAGE_SENTENCE_COUNT = 2
+PASSAGE_TOKEN_THRESHOLD = 36
 QUESTION_STOP_WORDS = {
     "a", "about", "an", "and", "are", "can", "did", "do", "does", "for", "have",
     "he", "her", "his", "i", "in", "is", "me", "of", "on", "owner", "she", "tell",
     "that", "the", "their", "they", "to", "what", "when", "where", "which", "who", "with",
+}
+SOURCE_TYPE_HINTS = {
+    "skill": {"skill", "skills", "technology", "technologies", "tech", "stack", "tool", "tools"},
+    "project": {"project", "projects", "built", "build", "created", "shipped"},
+    "experience": {"experience", "work", "job", "role", "career", "current", "present", "today"},
+    "education": {"education", "study", "school", "university", "degree"},
+    "certification": {"certification", "certifications", "certified", "credential"},
+    "achievement": {"achievement", "achievements", "award", "awards", "recognized"},
+    "personal_topic": {"interest", "interests", "hobby", "hobbies"},
 }
 QUERY_ALIASES = {
     "career": {"experience", "role", "work"},
@@ -209,6 +221,13 @@ def _join(parts: list[str]) -> str:
     return " ".join(part for part in parts if part)
 
 
+def _int_value(value: Any, default: int = 99) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _date_range(item: dict[str, Any]) -> str:
     start = (
         f"{item.get('start_month')}/{item.get('start_year')}"
@@ -223,23 +242,68 @@ def _date_range(item: dict[str, Any]) -> str:
     return " - ".join(part for part in (start, end) if part)
 
 
-def _chunk(
+def _currentness_label(item: dict[str, Any]) -> str:
+    return "current role present" if item.get("is_current") else "past role"
+
+
+def _passage_quotes(quote: str) -> list[str]:
+    sentence_parts = [part.strip() for part in SENTENCE_RE.split(quote) if part.strip()]
+    if len(tokens(quote)) <= PASSAGE_TOKEN_THRESHOLD and len(sentence_parts) <= PASSAGE_SENTENCE_COUNT:
+        return [quote]
+    if len(sentence_parts) <= 1:
+        token_parts = quote.split()
+        return [
+            " ".join(token_parts[index:index + PASSAGE_TOKEN_THRESHOLD])
+            for index in range(0, len(token_parts), PASSAGE_TOKEN_THRESHOLD)
+        ]
+
+    passages = []
+    for index in range(0, len(sentence_parts), PASSAGE_SENTENCE_COUNT):
+        passages.append(" ".join(sentence_parts[index:index + PASSAGE_SENTENCE_COUNT]))
+    return passages
+
+
+def _chunks(
     source_type: str,
     source_id: Any,
     title: str,
     quote: str,
     metadata: dict[str, Any] | None = None,
     prefix: str = "",
-) -> ProfileChunk:
-    text_value = _join([source_type, title, prefix, quote])
-    return ProfileChunk(
-        source_type=source_type,
-        source_id=_clean(source_id),
-        title=title,
-        quote=quote,
-        text=text_value,
-        metadata=metadata or {},
-    )
+) -> list[ProfileChunk]:
+    source_id_value = _clean(source_id)
+    base_metadata = {**(metadata or {}), "source_record_id": source_id_value}
+    chunks = []
+    passages = _passage_quotes(quote)
+    for passage_index, passage_quote in enumerate(passages):
+        text_value = _join([source_type, title, prefix, passage_quote])
+        chunks.append(
+            ProfileChunk(
+                source_type=source_type,
+                source_id=source_id_value,
+                title=title,
+                quote=passage_quote,
+                text=text_value,
+                metadata={
+                    **base_metadata,
+                    "passage_index": passage_index,
+                    "passage_count": len(passages),
+                },
+            )
+        )
+    return chunks
+
+
+def _record_metadata(item: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    metadata = {
+        "display_order": item.get("display_order"),
+        "answer_priority": item.get("answer_priority"),
+        "featured": bool(item.get("featured")),
+        "is_current": bool(item.get("is_current")),
+    }
+    if extra:
+        metadata.update(extra)
+    return metadata
 
 
 def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
@@ -249,10 +313,16 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
             _clean(item.get("role")),
             f"at {_clean(item.get('organization'))}" if item.get("organization") else "",
         ])
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "experience", item.get("id"), title,
             _join([_clean(item.get("summary")), _clean(item.get("outcome"))]),
-            {"date_range": _date_range(item)}, _date_range(item),
+            _record_metadata(item, {
+                "date_range": _date_range(item),
+                "start_year": item.get("start_year"),
+                "start_month": item.get("start_month"),
+                "end_year": item.get("end_year"),
+                "end_month": item.get("end_month"),
+            }), _join([_date_range(item), _currentness_label(item)]),
         ))
 
     for item in snapshot.get("projects", []):
@@ -263,23 +333,30 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
             _clean(item.get("problem")),
             _clean(item.get("contribution")),
         ])
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "project", item.get("id"), _clean(item.get("name")),
             _join([
                 description, _clean(item.get("outcome")), _clean(item.get("measurable_impact")),
                 " ".join(technologies),
             ]),
-            {"date_range": _date_range(item), "technologies": technologies}, _date_range(item),
+            _record_metadata(item, {
+                "date_range": _date_range(item),
+                "technologies": technologies,
+                "start_year": item.get("start_year"),
+                "start_month": item.get("start_month"),
+                "end_year": item.get("end_year"),
+                "end_month": item.get("end_month"),
+            }), _date_range(item),
         ))
 
     for item in snapshot.get("skills", []):
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "skill", item.get("id"), _clean(item.get("name")),
             _join([
                 _clean(item.get("category")), " ".join(item.get("aliases", [])),
                 _clean(item.get("context")), _clean(item.get("evidence")),
             ]),
-            {"category": item.get("category")},
+            _record_metadata(item, {"category": item.get("category")}),
         ))
 
     for item in snapshot.get("education", []):
@@ -287,10 +364,10 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
             _clean(item.get("credential")), _clean(item.get("field")),
             f"at {_clean(item.get('institution'))}" if item.get("institution") else "",
         ])
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "education", item.get("id"), title,
             _join([_clean(item.get("summary")), _clean(item.get("outcome"))]),
-            {"date_range": _date_range(item)}, _date_range(item),
+            _record_metadata(item, {"date_range": _date_range(item)}), _date_range(item),
         ))
 
     for item in snapshot.get("certifications", []):
@@ -303,25 +380,25 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
             if item.get("issue_month") and item.get("issue_year")
             else str(item.get("issue_year") or "")
         )
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "certification", item.get("id"), title,
             _join([_clean(item.get("summary")), _clean(item.get("evidence"))]),
-            {"issuer": item.get("issuer"), "issue_date": date}, date,
+            _record_metadata(item, {"issuer": item.get("issuer"), "issue_date": date}), date,
         ))
 
     for item in snapshot.get("achievements", []):
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "achievement", item.get("id"), _clean(item.get("title")),
             _join([_clean(item.get("summary")), _clean(item.get("outcome"))]),
-            {"month": item.get("month"), "year": item.get("year")},
+            _record_metadata(item, {"month": item.get("month"), "year": item.get("year")}),
         ))
 
     for item in snapshot.get("personal_topics", []):
         if not item.get("approved"):
             continue
-        chunks.append(_chunk(
+        chunks.extend(_chunks(
             "personal_topic", item.get("id"), _clean(item.get("category")),
-            _clean(item.get("detail")), {"approved": True},
+            _clean(item.get("detail")), _record_metadata(item, {"approved": True}),
         ))
 
     return [chunk for chunk in chunks if chunk.source_id and chunk.title and chunk.quote]
@@ -331,11 +408,66 @@ def _vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{value:.8f}" for value in vector) + "]"
 
 
-def _score_components(question: str, chunk_text: str, vector_score: float) -> tuple[float, float]:
+def _source_type_boost(question_terms: set[str], source_type: str) -> float:
+    hinted_types = {
+        candidate_type
+        for candidate_type, hint_terms in SOURCE_TYPE_HINTS.items()
+        if question_terms & hint_terms
+    }
+    if not hinted_types:
+        return 0.0
+    if source_type in hinted_types:
+        return 0.16
+    if source_type == "project" and "skill" in hinted_types:
+        return 0.04
+    if source_type == "experience" and hinted_types & {"skill", "project"}:
+        return 0.03
+    return -0.04
+
+
+def _ranking_signal_boost(question_terms: set[str], metadata: dict[str, Any]) -> float:
+    boost = 0.0
+    if question_terms & {"current", "present", "today"}:
+        boost += 0.3 if metadata.get("is_current") else -0.1
+    if metadata.get("featured"):
+        boost += 0.025
+
+    priority = _int_value(metadata.get("answer_priority"))
+    display_order = _int_value(metadata.get("display_order"))
+    boost += max(0.0, 0.025 - (0.005 * min(priority, 5)))
+    boost += max(0.0, 0.015 - (0.003 * min(display_order, 5)))
+    return boost
+
+
+def _score_components(
+    question: str,
+    chunk_text: str,
+    vector_score: float,
+    source_type: str = "",
+    metadata: dict[str, Any] | None = None,
+) -> tuple[float, float]:
     expanded_terms = meaningful_tokens(question)
     overlap = len(expanded_terms & meaningful_tokens(chunk_text)) / max(1, len(expanded_terms))
-    relevance = round((0.7 * overlap) + (0.3 * max(0.0, vector_score)), 6)
+    relevance = (
+        (0.62 * overlap)
+        + (0.22 * max(0.0, vector_score))
+        + _source_type_boost(expanded_terms, source_type)
+        + _ranking_signal_boost(expanded_terms, metadata or {})
+    )
+    relevance = min(1.0, max(0.0, relevance))
     return round(overlap, 6), relevance
+
+
+def _score_row(question: str, row: dict[str, Any]) -> tuple[float, float, float]:
+    vector_score = round(float(row["vector_score"] or 0.0), 6)
+    lexical_overlap, final_relevance = _score_components(
+        question,
+        row["text"],
+        vector_score,
+        row["source_type"],
+        row["chunk_metadata"] or {},
+    )
+    return vector_score, lexical_overlap, final_relevance
 
 
 class PostgresPgvectorKnowledgeBackend:
@@ -348,7 +480,7 @@ class PostgresPgvectorKnowledgeBackend:
 
     @property
     def version(self) -> str:
-        return f"profile-{self.embedding_provider.name}-{self.embedding_provider.dimension}-v3"
+        return f"profile-{self.embedding_provider.name}-{self.embedding_provider.dimension}-v4"
 
     @property
     def requested_embedding_provider(self) -> str:
@@ -504,7 +636,7 @@ class PostgresPgvectorKnowledgeBackend:
 
         candidates = []
         for row in rows:
-            _, relevance = _score_components(question, row["text"], float(row["vector_score"] or 0.0))
+            _, _, relevance = _score_row(question, row)
             candidates.append(
                 EvidenceCandidate(
                     chunk_id=row["id"], source_type=row["source_type"], source_id=row["source_id"],
@@ -547,8 +679,7 @@ class PostgresPgvectorKnowledgeBackend:
 
         scored = []
         for row in rows:
-            vector_score = round(float(row["vector_score"] or 0.0), 6)
-            lexical_overlap, final_relevance = _score_components(question, row["text"], vector_score)
+            vector_score, lexical_overlap, final_relevance = _score_row(question, row)
             scored.append({
                 **row,
                 "vector_score": vector_score,

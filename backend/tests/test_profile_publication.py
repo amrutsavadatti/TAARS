@@ -230,7 +230,9 @@ async def test_profile_draft_publication_snapshot_and_reload_lifecycle(tmp_path,
                 "is_current": True,
                 "summary": "Leads platform development.",
                 "outcome": "Created a clearer delivery path for product teams.",
+                "featured": False,
                 "display_order": 0,
+                "answer_priority": 0,
             }
         ]
         assert snapshot["projects"][0] == {
@@ -253,6 +255,7 @@ async def test_profile_draft_publication_snapshot_and_reload_lifecycle(tmp_path,
             "featured": True,
             "visibility": "public",
             "display_order": 0,
+            "answer_priority": 0,
         }
         assert snapshot["skills"][0]["name"] == "Backend systems"
         assert snapshot["education"][0]["institution"] == "State University"
@@ -265,6 +268,7 @@ async def test_profile_draft_publication_snapshot_and_reload_lifecycle(tmp_path,
                 "detail": "Enjoys building useful AI products.",
                 "approved": True,
                 "display_order": 0,
+                "answer_priority": 0,
             }
         ]
 

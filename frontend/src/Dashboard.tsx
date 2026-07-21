@@ -229,6 +229,8 @@ interface RetrievalEvalCase {
   question: string;
   expected_status: AskResponse["status"];
   actual_status: AskResponse["status"];
+  expected_source_ids: string[];
+  selected_source_ids: string[];
   expected_source_types: string[];
   selected_source_types: string[];
   top_candidate_title: string | null;

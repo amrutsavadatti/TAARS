@@ -105,6 +105,8 @@ class RetrievalEvalCaseResponse(BaseModel):
     question: str
     expected_status: AnswerStatus
     actual_status: AnswerStatus
+    expected_source_ids: list[str]
+    selected_source_ids: list[str]
     expected_source_types: list[str]
     selected_source_types: list[str]
     top_candidate_title: str | None

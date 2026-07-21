@@ -216,12 +216,16 @@ async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalRe
     results: list[RetrievalEvalCaseResponse] = []
     for case in cases:
         debug = await debug_retrieval(db, owner_id, case["question"], limit=5)
+        expected_source_ids = list(case.get("expected_source_ids", []))
+        selected_source_ids = [item.source_id for item in debug.selected_evidence]
         expected_source_types = list(case.get("expected_source_types", []))
         selected_source_types = [item.source_type for item in debug.selected_evidence]
         expected_status = case["expected_status"]
         status_matches = debug.answer_status == expected_status
         if expected_status == "UNANSWERABLE":
             source_matches = not debug.selected_evidence
+        elif expected_source_ids:
+            source_matches = selected_source_ids[:len(expected_source_ids)] == expected_source_ids
         else:
             source_matches = bool(set(expected_source_types) & set(selected_source_types))
         top_candidate = debug.candidates[0] if debug.candidates else None
@@ -231,6 +235,8 @@ async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalRe
                 question=case["question"],
                 expected_status=expected_status,
                 actual_status=debug.answer_status,
+                expected_source_ids=expected_source_ids,
+                selected_source_ids=selected_source_ids,
                 expected_source_types=expected_source_types,
                 selected_source_types=selected_source_types,
                 top_candidate_title=top_candidate.title if top_candidate else None,
