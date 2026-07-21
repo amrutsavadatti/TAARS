@@ -207,11 +207,7 @@ class AnswerEngine:
                 if existing is None or candidate.relevance > existing.relevance:
                     candidates_by_id[candidate.chunk_id] = candidate
 
-        candidates = sorted(
-            candidates_by_id.values(),
-            key=lambda candidate: (candidate.relevance, candidate.title),
-            reverse=True,
-        )
+        candidates = list(candidates_by_id.values())
         status = _answer_status(candidates)
         if status == "SUPPORTED" and (unsupported_questions or has_partial_allowed_subquestion):
             status = "PARTIAL"

@@ -8,6 +8,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from enum import Enum
 from typing import Any, Protocol
 
 from sqlalchemy import delete, select, text
@@ -27,6 +28,24 @@ QUESTION_STOP_WORDS = {
     "a", "about", "an", "and", "are", "can", "did", "do", "does", "for", "have",
     "he", "her", "his", "i", "in", "is", "me", "of", "on", "owner", "she", "tell",
     "that", "the", "their", "they", "to", "what", "when", "where", "which", "who", "with",
+}
+CHRONOLOGY_TERMS = {
+    "before", "career", "chronology", "evolution", "evolve", "evolved", "history",
+    "journey", "path", "timeline", "trajectory", "walk",
+}
+BROAD_SUMMARY_TERMS = {
+    "background", "best", "featured", "first", "important", "overview", "summary",
+    "should",
+}
+CHRONOLOGY_SOURCE_ORDER = {"education": 0, "experience": 1}
+BROAD_SOURCE_ORDER = {
+    "experience": 0,
+    "project": 1,
+    "achievement": 2,
+    "skill": 3,
+    "education": 4,
+    "certification": 5,
+    "personal_topic": 6,
 }
 SOURCE_TYPE_HINTS = {
     "skill": {"skill", "skills", "technology", "technologies", "tech", "stack", "tool", "tools"},
@@ -111,6 +130,20 @@ class RetrievalDebugResult:
     candidates: list[RetrievalDebugCandidate]
 
 
+class QueryIntent(Enum):
+    TARGETED = "targeted"
+    CHRONOLOGY = "chronology"
+    BROAD_SUMMARY = "broad_summary"
+
+
+@dataclass(frozen=True)
+class ScoredRow:
+    row: dict[str, Any]
+    vector_score: float
+    lexical_overlap: float
+    final_relevance: float
+
+
 class KnowledgeBackend(Protocol):
     name: str
     version: str
@@ -144,6 +177,33 @@ def meaningful_tokens(value: str) -> set[str]:
     for token in base:
         expanded.update(QUERY_ALIASES.get(token, set()))
     return expanded
+
+
+def _question_has_source_type_hint(question_terms: set[str]) -> bool:
+    return any(question_terms & hint_terms for hint_terms in SOURCE_TYPE_HINTS.values())
+
+
+def _query_intent(question: str) -> QueryIntent:
+    question_token_set = query_terms(question)
+    question_text = " ".join(tokens(question))
+    if (
+        question_token_set & CHRONOLOGY_TERMS
+        or "walk me through" in question_text
+        or "over time" in question_text
+    ):
+        return QueryIntent.CHRONOLOGY
+    if _question_has_source_type_hint(question_token_set):
+        return QueryIntent.TARGETED
+    if (
+        question_token_set & BROAD_SUMMARY_TERMS
+        or "what should" in question_text
+        or "should i know" in question_text
+        or "best known" in question_text
+        or "tell me about" in question_text
+        or "look at first" in question_text
+    ):
+        return QueryIntent.BROAD_SUMMARY
+    return QueryIntent.TARGETED
 
 
 def embed_text(value: str) -> list[float]:
@@ -367,7 +427,13 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
         chunks.extend(_chunks(
             "education", item.get("id"), title,
             _join([_clean(item.get("summary")), _clean(item.get("outcome"))]),
-            _record_metadata(item, {"date_range": _date_range(item)}), _date_range(item),
+            _record_metadata(item, {
+                "date_range": _date_range(item),
+                "start_year": item.get("start_year"),
+                "start_month": item.get("start_month"),
+                "end_year": item.get("end_year"),
+                "end_month": item.get("end_month"),
+            }), _date_range(item),
         ))
 
     for item in snapshot.get("certifications", []):
@@ -409,6 +475,8 @@ def _vector_literal(vector: list[float]) -> str:
 
 
 def _source_type_boost(question_terms: set[str], source_type: str) -> float:
+    if question_terms & CHRONOLOGY_TERMS and source_type in CHRONOLOGY_SOURCE_ORDER:
+        return 0.22
     hinted_types = {
         candidate_type
         for candidate_type, hint_terms in SOURCE_TYPE_HINTS.items()
@@ -429,6 +497,12 @@ def _ranking_signal_boost(question_terms: set[str], metadata: dict[str, Any]) ->
     boost = 0.0
     if question_terms & {"current", "present", "today"}:
         boost += 0.3 if metadata.get("is_current") else -0.1
+    if question_terms & BROAD_SUMMARY_TERMS:
+        boost += 0.12 if metadata.get("featured") else 0.0
+        priority = _int_value(metadata.get("answer_priority"))
+        display_order = _int_value(metadata.get("display_order"))
+        boost += max(0.0, 0.09 - (0.015 * min(priority, 6)))
+        boost += max(0.0, 0.04 - (0.006 * min(display_order, 6)))
     if metadata.get("featured"):
         boost += 0.025
 
@@ -470,6 +544,100 @@ def _score_row(question: str, row: dict[str, Any]) -> tuple[float, float, float]
     return vector_score, lexical_overlap, final_relevance
 
 
+def _source_sort_id(row: dict[str, Any]) -> str:
+    metadata = row["chunk_metadata"] or {}
+    return _clean(metadata.get("source_record_id")) or _clean(row["source_id"])
+
+
+def _best_row_per_source(scored_rows: list[ScoredRow]) -> list[ScoredRow]:
+    best_by_source: dict[str, ScoredRow] = {}
+    for scored in scored_rows:
+        source_id = _source_sort_id(scored.row)
+        current = best_by_source.get(source_id)
+        if current is None or (scored.final_relevance, scored.row["title"]) > (
+            current.final_relevance,
+            current.row["title"],
+        ):
+            best_by_source[source_id] = scored
+    return list(best_by_source.values())
+
+
+def _chronology_key(scored: ScoredRow) -> tuple[int, int, int, str]:
+    row = scored.row
+    metadata = row["chunk_metadata"] or {}
+    source_type_rank = CHRONOLOGY_SOURCE_ORDER.get(row["source_type"], 99)
+    start_year = _int_value(metadata.get("start_year"), 9999)
+    start_month = _int_value(metadata.get("start_month"), 12)
+    return source_type_rank, start_year, start_month, row["title"]
+
+
+def _work_history_chronology_key(scored: ScoredRow) -> tuple[int, int, int, str]:
+    row = scored.row
+    metadata = row["chunk_metadata"] or {}
+    source_type_rank = 0 if row["source_type"] == "experience" else 1
+    start_year = _int_value(metadata.get("start_year"), 9999)
+    start_month = _int_value(metadata.get("start_month"), 12)
+    return source_type_rank, start_year, start_month, row["title"]
+
+
+def _broad_summary_key(scored: ScoredRow) -> tuple[int, int, int, int, str]:
+    row = scored.row
+    metadata = row["chunk_metadata"] or {}
+    featured_rank = 0 if metadata.get("featured") else 1
+    priority = _int_value(metadata.get("answer_priority"))
+    display_order = _int_value(metadata.get("display_order"))
+    source_type_rank = BROAD_SOURCE_ORDER.get(row["source_type"], 99)
+    return featured_rank, priority, display_order, source_type_rank, row["title"]
+
+
+def _rank_scored_rows(question: str, scored_rows: list[ScoredRow]) -> list[ScoredRow]:
+    ranked = sorted(
+        scored_rows,
+        key=lambda scored: (scored.final_relevance, scored.row["title"]),
+        reverse=True,
+    )
+    intent = _query_intent(question)
+    if intent == QueryIntent.CHRONOLOGY:
+        timeline_rows = [
+            scored
+            for scored in _best_row_per_source(ranked)
+            if scored.row["source_type"] in CHRONOLOGY_SOURCE_ORDER
+        ]
+        timeline_rows.sort(
+            key=_work_history_chronology_key
+            if query_terms(question) & {"before", "role", "work", "job"}
+            else _chronology_key
+        )
+        used_sources = {_source_sort_id(scored.row) for scored in timeline_rows}
+        return timeline_rows + [
+            scored for scored in ranked if _source_sort_id(scored.row) not in used_sources
+        ]
+    if intent == QueryIntent.BROAD_SUMMARY:
+        emphasized_rows = [
+            scored
+            for scored in _best_row_per_source(ranked)
+        ]
+        emphasized_rows.sort(key=_broad_summary_key)
+        used_sources = {_source_sort_id(scored.row) for scored in emphasized_rows}
+        return emphasized_rows + [
+            scored for scored in ranked if _source_sort_id(scored.row) not in used_sources
+        ]
+    return ranked
+
+
+def _score_rows(question: str, rows: list[dict[str, Any]]) -> list[ScoredRow]:
+    scored = []
+    for row in rows:
+        vector_score, lexical_overlap, final_relevance = _score_row(question, row)
+        scored.append(ScoredRow(
+            row=row,
+            vector_score=vector_score,
+            lexical_overlap=lexical_overlap,
+            final_relevance=final_relevance,
+        ))
+    return scored
+
+
 class PostgresPgvectorKnowledgeBackend:
     """SQLAlchemy adapter with pgvector ranking and a SQLite test fallback."""
 
@@ -480,7 +648,7 @@ class PostgresPgvectorKnowledgeBackend:
 
     @property
     def version(self) -> str:
-        return f"profile-{self.embedding_provider.name}-{self.embedding_provider.dimension}-v4"
+        return f"profile-{self.embedding_provider.name}-{self.embedding_provider.dimension}-v5"
 
     @property
     def requested_embedding_provider(self) -> str:
@@ -635,17 +803,16 @@ class PostgresPgvectorKnowledgeBackend:
             rows = await self._sqlite_rows(db, owner_id, state.indexed_snapshot_version, query_embedding)
 
         candidates = []
-        for row in rows:
-            _, _, relevance = _score_row(question, row)
+        for scored_row in _rank_scored_rows(question, _score_rows(question, rows)):
+            row = scored_row.row
             candidates.append(
                 EvidenceCandidate(
                     chunk_id=row["id"], source_type=row["source_type"], source_id=row["source_id"],
                     title=row["title"], quote=row["quote"], text=row["text"],
                     metadata=row["chunk_metadata"] or {},
-                    relevance=relevance,
+                    relevance=scored_row.final_relevance,
                 )
             )
-        candidates.sort(key=lambda candidate: (candidate.relevance, candidate.title), reverse=True)
         return RetrievalResult(
             owner_name=_clean(indexed_snapshot.snapshot.get("owner_name")),
             snapshot_version=state.indexed_snapshot_version,
@@ -677,33 +844,24 @@ class PostgresPgvectorKnowledgeBackend:
         else:
             rows = await self._sqlite_rows(db, owner_id, state.indexed_snapshot_version, query_embedding)
 
-        scored = []
-        for row in rows:
-            vector_score, lexical_overlap, final_relevance = _score_row(question, row)
-            scored.append({
-                **row,
-                "vector_score": vector_score,
-                "lexical_overlap": lexical_overlap,
-                "final_relevance": final_relevance,
-            })
-        scored.sort(key=lambda row: (row["final_relevance"], row["title"]), reverse=True)
+        ranked = _rank_scored_rows(question, _score_rows(question, rows))
 
         candidates = [
             RetrievalDebugCandidate(
                 rank=index,
-                chunk_id=row["id"],
-                source_type=row["source_type"],
-                source_id=row["source_id"],
-                title=row["title"],
-                quote=row["quote"],
-                text=row["text"],
-                metadata=row["chunk_metadata"] or {},
-                vector_score=row["vector_score"],
-                lexical_overlap=row["lexical_overlap"],
-                final_relevance=row["final_relevance"],
-                selected=index <= limit and row["final_relevance"] >= settings.profile_partial_threshold,
+                chunk_id=scored_row.row["id"],
+                source_type=scored_row.row["source_type"],
+                source_id=scored_row.row["source_id"],
+                title=scored_row.row["title"],
+                quote=scored_row.row["quote"],
+                text=scored_row.row["text"],
+                metadata=scored_row.row["chunk_metadata"] or {},
+                vector_score=scored_row.vector_score,
+                lexical_overlap=scored_row.lexical_overlap,
+                final_relevance=scored_row.final_relevance,
+                selected=index <= limit and scored_row.final_relevance >= settings.profile_partial_threshold,
             )
-            for index, row in enumerate(scored, start=1)
+            for index, scored_row in enumerate(ranked, start=1)
         ]
         return RetrievalDebugResult(
             owner_name=_clean(indexed_snapshot.snapshot.get("owner_name")),

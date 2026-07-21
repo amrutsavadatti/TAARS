@@ -153,11 +153,7 @@ async def debug_retrieval(
             if existing is None or candidate.final_relevance > existing.final_relevance:
                 candidates_by_id[candidate.chunk_id] = candidate
 
-    candidates = sorted(
-        candidates_by_id.values(),
-        key=lambda candidate: (candidate.final_relevance, candidate.title),
-        reverse=True,
-    )
+    candidates = list(candidates_by_id.values())
     status = _answer_status_from_relevance(
         [candidate.final_relevance for candidate in candidates]
     )

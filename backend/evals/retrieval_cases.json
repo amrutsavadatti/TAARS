@@ -31,7 +31,64 @@
     "id": "education",
     "question": "Where did Amrut study?",
     "expected_status": "SUPPORTED",
+    "expected_source_ids": ["edu_state"],
     "expected_source_types": ["education"]
+  },
+  {
+    "id": "career_chronology",
+    "question": "Walk me through Amrut's career.",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["edu_state", "exp_archive", "exp_current"],
+    "expected_source_types": ["education", "experience"]
+  },
+  {
+    "id": "before_current_role",
+    "question": "What did Amrut do before his current role?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["exp_archive"],
+    "expected_source_types": ["experience"]
+  },
+  {
+    "id": "broad_summary",
+    "question": "What should I know about Amrut?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["exp_current", "proj_career_assistant", "ach_platform_quality"],
+    "expected_source_types": ["experience", "project", "achievement"]
+  },
+  {
+    "id": "featured_work",
+    "question": "What featured work should I look at first?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["exp_current", "proj_career_assistant", "ach_platform_quality"],
+    "expected_source_types": ["experience", "project", "achievement"]
+  },
+  {
+    "id": "current_projects",
+    "question": "What current projects should I know about?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["proj_career_assistant"],
+    "expected_source_types": ["project"]
+  },
+  {
+    "id": "important_projects",
+    "question": "Tell me about Amrut's most important projects.",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["proj_career_assistant"],
+    "expected_source_types": ["project"]
+  },
+  {
+    "id": "archive_backend_work",
+    "question": "What backend work did Amrut do at Archive Corp?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["exp_archive"],
+    "expected_source_types": ["experience"]
+  },
+  {
+    "id": "older_relevant_work",
+    "question": "What older reporting project work is still relevant?",
+    "expected_status": "SUPPORTED",
+    "expected_source_ids": ["proj_legacy_reporting"],
+    "expected_source_types": ["project"]
   },
   {
     "id": "off_topic_recipe",

@@ -6,12 +6,14 @@ Parent: [TAARS Portfolio AI Assistant PRD](./PRD.md)
 
 This breakdown turns the phase-one PRD into tracer-bullet issues. Each slice delivers a narrow, demoable path through the required data model, application behavior, API, UI, and tests.
 
+Reference questions for the next retrieval slice live in [NEXT-SLICE-QUESTIONS.txt](./NEXT-SLICE-QUESTIONS.txt).
+
 ## Implementation Status
 
 - Slice 1 is done: the repo has an end-to-end profile publish, index, ask, evidence metadata, and widget chat test path.
 - Slice 2 is mostly done: versioned drafts/snapshots, validation, stale-index behavior, atomic activation, and rollback are implemented; required qualitative outcomes and required project dates still need tightening.
-- Slices 3, 5, 6, 7, 8, and 9 have partial implementation, with slice 7/9 retrieval-quality basics and first-pass ranking/chunking now implemented.
-- Slices 4 and 10 are not done.
+- Slices 3, 4, 5, 6, 7, 8, and 9 have partial implementation, with chronology, owner-emphasis, retrieval-quality basics, and first-pass ranking/chunking now implemented.
+- Slice 10 is not done.
 
 The current highest-value next slice after this is deeper chronology and owner-emphasis behavior: make broad/current/trajectory questions reliably choose representative evidence before starting Cognee.
 
@@ -81,7 +83,7 @@ Remaining work:
 
 ### 4. Answer Career Chronology Across Organizations, Roles, and Education
 
-**Status:** Not done
+**Status:** Partial
 
 **Blocked by:** 2
 
@@ -94,7 +96,18 @@ Visitors can ask about the current role, a historical role, education, or overal
 Current state:
 
 - Education entries and dated experiences exist.
-- There is no dedicated chronology retrieval behavior, organization grouping model, or representative timeline ranking yet.
+- Chronology questions now use representative timeline ranking across education and experiences.
+
+Implemented:
+
+- Detect chronology and trajectory questions such as "walk me through Amrut's career."
+- Select representative evidence across current roles, historical roles, and education instead of returning only the highest-scoring recent chunks.
+- Preserve direct-answer behavior for specific questions about a named role, school, project, or skill.
+- Add eval cases for career timeline, current role, older-but-explicitly-relevant work, and education chronology.
+
+Remaining work:
+
+- Canonical organizations, promotion grouping, and Profile UI grouping are not complete.
 
 ### 5. Let Owners Control Emphasis and Public Visibility
 
@@ -116,7 +129,14 @@ Implemented:
 
 Remaining work:
 
-- Broad-question ranking does not yet reflect owner-selected emphasis.
+- The Profile UI still needs final owner controls for all emphasis fields across every item type.
+
+Implemented:
+
+- Detect broad summary questions such as "what should I know about Amrut?", "give me a quick overview", and "what is Amrut best known for?"
+- Use featured state, answer priority, and display order as stronger signals for broad questions across experiences, projects, achievements, and approved personal topics.
+- Keep explicit relevance dominant for targeted questions, including older work that directly matches the visitor's wording.
+- Add eval cases for broad summary, featured work, important projects, current projects, and broad background questions.
 
 ### 6. Preserve Conversation Continuity and Expose Transcripts
 
@@ -214,12 +234,14 @@ Implemented:
 - Long profile records are split into passage-level chunks while preserving source ids.
 - Retrieval ranking now includes intent-aware source-type boosts, currentness boosts, featured/display-order/answer-priority boosts, and a bumped backend version.
 - Retrieval eval responses include selected and expected source ids, using exact ids when eval fixtures provide them.
+- Retrieval eval now covers chronology, broad summary, featured work, and older-but-explicitly-relevant work.
 
 Remaining work:
 
 - Publication is not blocked by profile-specific evaluation failures.
 - Quality metrics for supported-claim rate, chronology accuracy, latency, token usage, and cost are not complete.
 - Full retrieval diagnostic summaries are not yet persisted with each historical answer.
+- Broad-question quality exists in retrieval eval but is not yet exposed as a distinct dashboard category.
 
 ### 10. A/B Test Cognee Against PostgreSQL/pgvector Retrieval
 

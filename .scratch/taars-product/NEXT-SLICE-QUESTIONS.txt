@@ -1,0 +1,30 @@
+Next slice: chronology and owner-emphasis behavior
+
+Chronology questions
+- Walk me through Amrut's career.
+- How did Amrut's work evolve over time?
+- What did Amrut do before his current role?
+- Where did Amrut study, and how does that connect to his work?
+
+Currentness questions
+- What is Amrut doing now?
+- What is Amrut's current role?
+- What current projects should I know about?
+
+Broad owner-emphasis questions
+- What should I know about Amrut?
+- Give me a quick overview of Amrut.
+- What is Amrut best known for?
+- What are the most important parts of Amrut's background?
+
+Featured and explicit relevance questions
+- What featured work should I look at first?
+- Tell me about Amrut's most important projects.
+- What backend work has Amrut done?
+- What older work is still relevant to Amrut's profile?
+
+Expected behavior for the next slice
+- Chronology questions should retrieve representative evidence across roles and education, not only the newest item.
+- Currentness questions should prefer active/current roles and projects.
+- Broad questions should reflect owner-selected featured items, display order, and answer priority across experiences, projects, achievements, and approved topics.
+- Explicit questions should still prefer directly relevant evidence, even when that evidence is older or lower priority.

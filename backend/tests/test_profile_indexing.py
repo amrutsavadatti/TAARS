@@ -43,7 +43,8 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "end_year": 2022,
                 "summary": "Built backend services for internal reporting with PostgreSQL.",
                 "outcome": "Supported reporting workflows before the current platform role.",
-                "display_order": 1,
+                "display_order": 2,
+                "answer_priority": 4,
             }
         ],
         "projects": [
@@ -62,6 +63,22 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "display_order": 0,
                 "answer_priority": 0,
                 "featured": True,
+                "is_current": True,
+            },
+            {
+                "id": "proj_legacy_reporting",
+                "name": "Legacy reporting",
+                "summary": "Built older reporting tools for Archive Corp backend workflows.",
+                "problem": "Archive Corp needed internal reporting tools.",
+                "contribution": "Built PostgreSQL-backed reporting services.",
+                "outcome": "Made older reporting work still relevant to backend profile questions.",
+                "technologies": ["PostgreSQL"],
+                "start_month": 3,
+                "start_year": 2021,
+                "end_month": 12,
+                "end_year": 2021,
+                "display_order": 2,
+                "answer_priority": 5,
             },
             {
                 "id": "proj_private_launch",
@@ -90,12 +107,43 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "display_order": 0,
             }
         ],
+        "education": [
+            {
+                "id": "edu_state",
+                "institution": "State University",
+                "credential": "BS",
+                "field": "Computer Science",
+                "start_month": 8,
+                "start_year": 2016,
+                "end_month": 5,
+                "end_year": 2020,
+                "summary": "Studied computer science foundations before backend engineering roles.",
+                "outcome": "Built a foundation in distributed systems and databases.",
+                "display_order": 0,
+                "answer_priority": 2,
+            }
+        ],
+        "achievements": [
+            {
+                "id": "ach_platform_quality",
+                "title": "Platform quality recognition",
+                "summary": "Recognized for improving API reliability and evidence-backed product workflows.",
+                "outcome": "Made platform work easier for product teams to trust.",
+                "month": 6,
+                "year": 2024,
+                "display_order": 0,
+                "answer_priority": 1,
+                "featured": True,
+            }
+        ],
         "personal_topics": [
             {
+                "id": "topic_keyboards",
                 "category": "Interests",
                 "detail": "Enjoys building mechanical keyboards.",
                 "approved": True,
                 "display_order": 0,
+                "answer_priority": 5,
             },
             {
                 "category": "Private",
@@ -186,7 +234,7 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert indexed_body["published_version"] == 1
         assert indexed_body["candidate_version"] is None
         assert indexed_body["indexed_version"] == 1
-        assert indexed_body["indexed_backend_version"] == "profile-hash-384-v4"
+        assert indexed_body["indexed_backend_version"] == "profile-hash-384-v5"
         assert indexed_body["requested_embedding_provider"] == "openai"
         assert indexed_body["actual_embedding_provider"] == "hash"
         assert indexed_body["embedding_fallback_used"] is True
@@ -265,6 +313,56 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         skill_body = skill_debug.json()
         assert skill_body["candidates"][0]["source_type"] == "skill"
 
+        chronology_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "Walk me through Test Owner's career."},
+            headers=headers,
+        )
+        assert chronology_debug.status_code == 200
+        chronology_ids = [candidate["source_id"] for candidate in chronology_debug.json()["candidates"][:3]]
+        assert chronology_ids == ["edu_state", "exp_archive", "exp_current"]
+
+        before_current_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What did Test Owner do before his current role?"},
+            headers=headers,
+        )
+        assert before_current_debug.status_code == 200
+        assert before_current_debug.json()["candidates"][0]["source_id"] == "exp_archive"
+
+        broad_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What should I know about Test Owner?"},
+            headers=headers,
+        )
+        assert broad_debug.status_code == 200
+        broad_ids = [candidate["source_id"] for candidate in broad_debug.json()["candidates"][:3]]
+        assert broad_ids == ["exp_current", "proj_career_assistant", "ach_platform_quality"]
+
+        archive_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What backend work did Test Owner do at Archive Corp?"},
+            headers=headers,
+        )
+        assert archive_debug.status_code == 200
+        assert archive_debug.json()["candidates"][0]["source_id"] == "exp_archive"
+
+        current_projects_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What current projects should I know about?"},
+            headers=headers,
+        )
+        assert current_projects_debug.status_code == 200
+        assert current_projects_debug.json()["candidates"][0]["source_id"] == "proj_career_assistant"
+
+        important_projects_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "Tell me about Test Owner's most important projects."},
+            headers=headers,
+        )
+        assert important_projects_debug.status_code == 200
+        assert important_projects_debug.json()["candidates"][0]["source_id"] == "proj_career_assistant"
+
         weather_debug = await client.post(
             "/api/v1/profile/retrieval-debug",
             json={"question": "What is weather at Amrut's current location?"},
@@ -296,7 +394,7 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         eval_response = await client.post("/api/v1/profile/retrieval-eval", headers=headers)
         assert eval_response.status_code == 200
         eval_body = eval_response.json()
-        assert eval_body["total"] == 6
+        assert eval_body["total"] == 14
         assert eval_body["passed"] + eval_body["failed"] == eval_body["total"]
         assert eval_body["pass_rate"] == round(eval_body["passed"] / eval_body["total"], 4)
         assert eval_body["failed_case_ids"] == [
@@ -309,6 +407,28 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert eval_cases["postgresql_skill"]["expected_source_ids"] == ["skill_backend"]
         assert eval_cases["postgresql_skill"]["selected_source_ids"][0] == "skill_backend"
         assert eval_cases["postgresql_skill"]["passed"] is True
+        assert eval_cases["career_chronology"]["selected_source_ids"][:3] == [
+            "edu_state",
+            "exp_archive",
+            "exp_current",
+        ]
+        assert eval_cases["career_chronology"]["passed"] is True
+        assert eval_cases["before_current_role"]["selected_source_ids"][0] == "exp_archive"
+        assert eval_cases["before_current_role"]["passed"] is True
+        assert eval_cases["broad_summary"]["selected_source_ids"][:3] == [
+            "exp_current",
+            "proj_career_assistant",
+            "ach_platform_quality",
+        ]
+        assert eval_cases["broad_summary"]["passed"] is True
+        assert eval_cases["archive_backend_work"]["selected_source_ids"][0] == "exp_archive"
+        assert eval_cases["archive_backend_work"]["passed"] is True
+        assert eval_cases["current_projects"]["selected_source_ids"][0] == "proj_career_assistant"
+        assert eval_cases["current_projects"]["passed"] is True
+        assert eval_cases["important_projects"]["selected_source_ids"][0] == "proj_career_assistant"
+        assert eval_cases["important_projects"]["passed"] is True
+        assert eval_cases["older_relevant_work"]["selected_source_ids"][0] == "proj_legacy_reporting"
+        assert eval_cases["older_relevant_work"]["passed"] is True
         assert eval_body["cases"][0]["question"]
         assert "actual_status" in eval_body["cases"][0]
         assert "expected_source_ids" in eval_body["cases"][0]
