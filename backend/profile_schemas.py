@@ -21,6 +21,7 @@ class ExperienceInput(BaseModel):
     summary: str = ""
     outcome: str = ""
     featured: bool = False
+    visibility: Literal["public", "private"] = "public"
     display_order: int = 0
     answer_priority: int = 0
 
@@ -58,6 +59,7 @@ class SkillInput(BaseModel):
     aliases: list[str] = Field(default_factory=list)
     context: str = ""
     evidence: str = ""
+    visibility: Literal["public", "private"] = "public"
     display_order: int = 0
     answer_priority: int = 0
 
@@ -76,6 +78,7 @@ class EducationInput(BaseModel):
     is_current: bool = False
     summary: str = ""
     outcome: str = ""
+    visibility: Literal["public", "private"] = "public"
     display_order: int = 0
     answer_priority: int = 0
 
@@ -90,6 +93,7 @@ class AchievementInput(BaseModel):
     month: int | None = Field(default=None, ge=1, le=12)
     year: int | None = Field(default=None, ge=1900, le=2500)
     featured: bool = False
+    visibility: Literal["public", "private"] = "public"
     display_order: int = 0
     answer_priority: int = 0
 
@@ -108,6 +112,7 @@ class CertificationInput(BaseModel):
     credential_url: str = ""
     summary: str = ""
     evidence: str = ""
+    visibility: Literal["public", "private"] = "public"
     display_order: int = 0
     answer_priority: int = 0
 
@@ -119,6 +124,7 @@ class PersonalTopicInput(BaseModel):
     category: str = ""
     detail: str = ""
     approved: bool = True
+    featured: bool = False
     display_order: int = 0
     answer_priority: int = 0
 

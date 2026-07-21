@@ -9,6 +9,7 @@ export interface DashboardConfig {
 type NumberField = number | "";
 type ViewName = "home" | "profile" | "preview" | "conversations" | "indexing" | "debug" | "account";
 type SectionName = "experiences" | "projects" | "skills" | "education" | "certifications" | "achievements" | "personal_topics";
+type Visibility = "public" | "private";
 type ConversationFilter =
   | { kind: "all"; label: string }
   | { kind: "weak"; label: string }
@@ -25,7 +26,10 @@ interface Experience {
   is_current: boolean;
   summary: string;
   outcome: string;
+  featured: boolean;
+  visibility: Visibility;
   display_order: number;
+  answer_priority: number;
 }
 
 interface Project {
@@ -45,8 +49,9 @@ interface Project {
   end_year: NumberField;
   is_current: boolean;
   featured: boolean;
-  visibility: "public" | "private";
+  visibility: Visibility;
   display_order: number;
+  answer_priority: number;
 }
 
 interface Skill {
@@ -56,7 +61,9 @@ interface Skill {
   aliases: string[];
   context: string;
   evidence: string;
+  visibility: Visibility;
   display_order: number;
+  answer_priority: number;
 }
 
 interface Education {
@@ -71,7 +78,9 @@ interface Education {
   is_current: boolean;
   summary: string;
   outcome: string;
+  visibility: Visibility;
   display_order: number;
+  answer_priority: number;
 }
 
 interface Achievement {
@@ -82,7 +91,9 @@ interface Achievement {
   month: NumberField;
   year: NumberField;
   featured: boolean;
+  visibility: Visibility;
   display_order: number;
+  answer_priority: number;
 }
 
 interface Certification {
@@ -97,7 +108,9 @@ interface Certification {
   credential_url: string;
   summary: string;
   evidence: string;
+  visibility: Visibility;
   display_order: number;
+  answer_priority: number;
 }
 
 interface PersonalTopic {
@@ -105,7 +118,9 @@ interface PersonalTopic {
   category: string;
   detail: string;
   approved: boolean;
+  featured: boolean;
   display_order: number;
+  answer_priority: number;
 }
 
 interface ProfileDraft {
@@ -375,7 +390,10 @@ const emptyExperience = (displayOrder: number): Experience => ({
   is_current: false,
   summary: "",
   outcome: "",
+  featured: false,
+  visibility: "public",
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const emptyProject = (displayOrder: number): Project => ({
@@ -396,6 +414,7 @@ const emptyProject = (displayOrder: number): Project => ({
   featured: false,
   visibility: "public",
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const emptySkill = (displayOrder: number): Skill => ({
@@ -404,7 +423,9 @@ const emptySkill = (displayOrder: number): Skill => ({
   aliases: [],
   context: "",
   evidence: "",
+  visibility: "public",
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const emptyEducation = (displayOrder: number): Education => ({
@@ -418,7 +439,9 @@ const emptyEducation = (displayOrder: number): Education => ({
   is_current: false,
   summary: "",
   outcome: "",
+  visibility: "public",
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const emptyAchievement = (displayOrder: number): Achievement => ({
@@ -428,7 +451,9 @@ const emptyAchievement = (displayOrder: number): Achievement => ({
   month: "",
   year: "",
   featured: false,
+  visibility: "public",
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const emptyCertification = (displayOrder: number): Certification => ({
@@ -442,14 +467,18 @@ const emptyCertification = (displayOrder: number): Certification => ({
   credential_url: "",
   summary: "",
   evidence: "",
+  visibility: "public",
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const emptyPersonalTopic = (displayOrder: number): PersonalTopic => ({
   category: "",
   detail: "",
   approved: true,
+  featured: false,
   display_order: displayOrder,
+  answer_priority: displayOrder,
 });
 
 const sectionFactories = {
@@ -1790,6 +1819,15 @@ function ProfileBuilderView({
                   <Field label="Role" value={exp.role} error={errors[`experiences.${index}.role`]} onChange={(value) => updateItem("experiences", index, { role: value })} />
                 </div>
                 <DateFields prefix={`experiences.${index}`} item={exp} errors={errors} onChange={(patch) => updateItem("experiences", index, patch)} />
+                <EmphasisControls
+                  item={exp}
+                  supportsFeatured
+                  visibility={exp.visibility}
+                  count={profile.experiences.length}
+                  onChange={(patch) => updateItem("experiences", index, patch)}
+                  onVisibilityChange={(visibility) => updateItem("experiences", index, { visibility })}
+                  onDisplayRankChange={(rank) => reorder("experiences", index, rank - 1)}
+                />
                 <TextArea large label="Resume description" value={exp.summary} error={errors[`experiences.${index}.summary`]} onChange={(value) => updateItem("experiences", index, { summary: value })} />
                 <TextArea label="Outcome (optional)" value={exp.outcome} error={errors[`experiences.${index}.outcome`]} onChange={(value) => updateItem("experiences", index, { outcome: value })} />
               </>
@@ -1809,6 +1847,15 @@ function ProfileBuilderView({
               <>
                 <Field label="Project name" value={project.name} error={errors[`projects.${index}.name`]} onChange={(value) => updateItem("projects", index, { name: value })} />
                 <DateFields optional prefix={`projects.${index}`} item={project} errors={errors} onChange={(patch) => updateItem("projects", index, patch)} />
+                <EmphasisControls
+                  item={project}
+                  supportsFeatured
+                  visibility={project.visibility}
+                  count={profile.projects.length}
+                  onChange={(patch) => updateItem("projects", index, patch)}
+                  onVisibilityChange={(visibility) => updateItem("projects", index, { visibility })}
+                  onDisplayRankChange={(rank) => reorder("projects", index, rank - 1)}
+                />
                 <TextArea large label="Resume description" value={project.summary} error={errors[`projects.${index}.summary`]} onChange={(value) => updateItem("projects", index, { summary: value })} />
                 <TextArea label="Problem" value={project.problem} error={errors[`projects.${index}.problem`]} onChange={(value) => updateItem("projects", index, { problem: value })} />
                 <TextArea label="Contribution" value={project.contribution} error={errors[`projects.${index}.contribution`]} onChange={(value) => updateItem("projects", index, { contribution: value })} />
@@ -1818,16 +1865,6 @@ function ProfileBuilderView({
                   <Field label="Technologies" value={project.technologies.join(", ")} onChange={(value) => updateItem("projects", index, { technologies: splitCsv(value) })} />
                   <Field label="Collaborators" value={project.collaborators.join(", ")} onChange={(value) => updateItem("projects", index, { collaborators: splitCsv(value) })} />
                   <Field label="Links" value={project.links.join(", ")} onChange={(value) => updateItem("projects", index, { links: splitCsv(value) })} />
-                </div>
-                <div className="inline-options">
-                  <label className="checkbox"><input type="checkbox" checked={project.featured} onChange={(e) => updateItem("projects", index, { featured: e.target.checked })} /> Featured</label>
-                  <label className="field compact">
-                    <span>Visibility</span>
-                    <select value={project.visibility} onChange={(e) => updateItem("projects", index, { visibility: e.target.value as Project["visibility"] })}>
-                      <option value="public">Public</option>
-                      <option value="private">Private</option>
-                    </select>
-                  </label>
                 </div>
               </>
             )}
@@ -1849,6 +1886,14 @@ function ProfileBuilderView({
                   <Field label="Category" value={skill.category} onChange={(value) => updateItem("skills", index, { category: value })} />
                 </div>
                 <Field label="Aliases / search terms" value={skill.aliases.join(", ")} onChange={(value) => updateItem("skills", index, { aliases: splitCsv(value) })} />
+                <EmphasisControls
+                  item={skill}
+                  visibility={skill.visibility}
+                  count={profile.skills.length}
+                  onChange={(patch) => updateItem("skills", index, patch)}
+                  onVisibilityChange={(visibility) => updateItem("skills", index, { visibility })}
+                  onDisplayRankChange={(rank) => reorder("skills", index, rank - 1)}
+                />
                 <TextArea label="Context" value={skill.context} onChange={(value) => updateItem("skills", index, { context: value })} />
                 <TextArea label="Evidence" value={skill.evidence} onChange={(value) => updateItem("skills", index, { evidence: value })} />
               </>
@@ -1872,6 +1917,14 @@ function ProfileBuilderView({
                   <Field label="Field" value={item.field} onChange={(value) => updateItem("education", index, { field: value })} />
                 </div>
                 <DateFields prefix={`education.${index}`} item={item} errors={errors} onChange={(patch) => updateItem("education", index, patch)} />
+                <EmphasisControls
+                  item={item}
+                  visibility={item.visibility}
+                  count={profile.education.length}
+                  onChange={(patch) => updateItem("education", index, patch)}
+                  onVisibilityChange={(visibility) => updateItem("education", index, { visibility })}
+                  onDisplayRankChange={(rank) => reorder("education", index, rank - 1)}
+                />
                 <TextArea label="Summary" value={item.summary} onChange={(value) => updateItem("education", index, { summary: value })} />
                 <TextArea label="Outcome (optional)" value={item.outcome} onChange={(value) => updateItem("education", index, { outcome: value })} />
               </>
@@ -1923,6 +1976,14 @@ function ProfileBuilderView({
                   <Field label="Credential ID" value={item.credential_id} onChange={(value) => updateItem("certifications", index, { credential_id: value })} />
                   <Field label="Credential URL" value={item.credential_url} onChange={(value) => updateItem("certifications", index, { credential_url: value })} />
                 </div>
+                <EmphasisControls
+                  item={item}
+                  visibility={item.visibility}
+                  count={profile.certifications.length}
+                  onChange={(patch) => updateItem("certifications", index, patch)}
+                  onVisibilityChange={(visibility) => updateItem("certifications", index, { visibility })}
+                  onDisplayRankChange={(rank) => reorder("certifications", index, rank - 1)}
+                />
                 <TextArea label="Summary" value={item.summary} onChange={(value) => updateItem("certifications", index, { summary: value })} />
                 <TextArea label="Evidence" value={item.evidence} onChange={(value) => updateItem("certifications", index, { evidence: value })} />
               </>
@@ -1953,7 +2014,15 @@ function ProfileBuilderView({
                     }}
                   />
                 </label>
-                <label className="checkbox"><input type="checkbox" checked={item.featured} onChange={(e) => updateItem("achievements", index, { featured: e.target.checked })} /> Featured</label>
+                <EmphasisControls
+                  item={item}
+                  supportsFeatured
+                  visibility={item.visibility}
+                  count={profile.achievements.length}
+                  onChange={(patch) => updateItem("achievements", index, patch)}
+                  onVisibilityChange={(visibility) => updateItem("achievements", index, { visibility })}
+                  onDisplayRankChange={(rank) => reorder("achievements", index, rank - 1)}
+                />
                 <TextArea label="Summary" value={item.summary} error={errors[`achievements.${index}.summary`]} onChange={(value) => updateItem("achievements", index, { summary: value })} />
                 <TextArea label="Outcome (optional)" value={item.outcome} error={errors[`achievements.${index}.outcome`]} onChange={(value) => updateItem("achievements", index, { outcome: value })} />
               </>
@@ -1973,7 +2042,15 @@ function ProfileBuilderView({
               <>
                 <Field label="Category" value={topic.category} error={errors[`personal_topics.${index}.category`]} onChange={(value) => updateItem("personal_topics", index, { category: value })} />
                 <TextArea label="Detail" value={topic.detail} error={errors[`personal_topics.${index}.detail`]} onChange={(value) => updateItem("personal_topics", index, { detail: value })} />
-                <label className="checkbox"><input type="checkbox" checked={topic.approved} onChange={(e) => updateItem("personal_topics", index, { approved: e.target.checked })} /> Approved for publication</label>
+                <EmphasisControls
+                  item={topic}
+                  supportsFeatured
+                  approved={topic.approved}
+                  count={profile.personal_topics.length}
+                  onChange={(patch) => updateItem("personal_topics", index, patch)}
+                  onApprovedChange={(approved) => updateItem("personal_topics", index, { approved })}
+                  onDisplayRankChange={(rank) => reorder("personal_topics", index, rank - 1)}
+                />
               </>
             )}
           </DraggableCard>
@@ -2649,6 +2726,107 @@ function AccountView({ account, setAccount }: { account: AccountDetails; setAcco
         </article>
       </section>
     </>
+  );
+}
+
+type EmphasisItem = {
+  answer_priority: number;
+  display_order: number;
+  featured?: boolean;
+};
+
+const MIN_ANSWER_PRIORITY = 0;
+const MAX_ANSWER_PRIORITY = 99;
+
+function priorityValue(value: number | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function priorityPatch(value: string): number {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return MIN_ANSWER_PRIORITY;
+  return Math.max(MIN_ANSWER_PRIORITY, Math.min(MAX_ANSWER_PRIORITY, parsed));
+}
+
+function displayRankPatch(value: string, count: number): number {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.max(1, Math.min(count, parsed));
+}
+
+function EmphasisControls({
+  item,
+  supportsFeatured = false,
+  visibility,
+  approved,
+  count,
+  onChange,
+  onVisibilityChange,
+  onApprovedChange,
+  onDisplayRankChange,
+}: {
+  item: EmphasisItem;
+  supportsFeatured?: boolean;
+  visibility?: Visibility;
+  approved?: boolean;
+  count: number;
+  onChange: (patch: Partial<EmphasisItem>) => void;
+  onVisibilityChange?: (visibility: Visibility) => void;
+  onApprovedChange?: (approved: boolean) => void;
+  onDisplayRankChange: (rank: number) => void;
+}) {
+  return (
+    <div className="emphasis-controls">
+      {supportsFeatured && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={Boolean(item.featured)}
+            onChange={(event) => onChange({ featured: event.target.checked })}
+          />
+          Featured
+        </label>
+      )}
+      {onApprovedChange && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={Boolean(approved)}
+            onChange={(event) => onApprovedChange(event.target.checked)}
+          />
+          Approved for publication
+        </label>
+      )}
+      {onVisibilityChange && visibility && (
+        <label className="field compact">
+          <span>Visibility</span>
+          <select value={visibility} onChange={(event) => onVisibilityChange(event.target.value as Visibility)}>
+            <option value="public">Public</option>
+            <option value="private">Private</option>
+          </select>
+        </label>
+      )}
+      <label className="field compact">
+        <span>Answer priority</span>
+        <input
+          type="number"
+          min={MIN_ANSWER_PRIORITY}
+          max={MAX_ANSWER_PRIORITY}
+          value={priorityValue(item.answer_priority)}
+          onChange={(event) => onChange({ answer_priority: priorityPatch(event.target.value) })}
+        />
+      </label>
+      <label className="field compact">
+        <span>Display rank</span>
+        <input
+          type="number"
+          min="1"
+          max={count}
+          value={item.display_order + 1}
+          onChange={(event) => onDisplayRankChange(displayRankPatch(event.target.value, count))}
+        />
+      </label>
+    </div>
   );
 }
 

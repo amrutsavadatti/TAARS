@@ -479,9 +479,22 @@ select:focus {
   margin-top: 14px;
 }
 
+.emphasis-controls {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 14px;
+}
+
 .field.compact {
   margin-top: 0;
   min-width: 180px;
+}
+
+.field.compact input[readonly] {
+  background: #f9fafb;
+  color: #6b7280;
 }
 
 .card-add-row {
@@ -1163,7 +1176,8 @@ select:focus {
     grid-template-columns: 1fr;
   }
 
-  .inline-options {
+  .inline-options,
+  .emphasis-controls {
     align-items: stretch;
     display: grid;
   }

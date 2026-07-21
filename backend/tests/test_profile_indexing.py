@@ -45,6 +45,19 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "outcome": "Supported reporting workflows before the current platform role.",
                 "display_order": 2,
                 "answer_priority": 4,
+            },
+            {
+                "id": "exp_private",
+                "organization": "Private Co",
+                "role": "Confidential Advisor",
+                "start_month": 1,
+                "start_year": 2023,
+                "end_month": 12,
+                "end_year": 2023,
+                "summary": "Private confidential advisory work.",
+                "outcome": "This private experience should not be indexed.",
+                "visibility": "private",
+                "display_order": 3,
             }
         ],
         "projects": [
@@ -105,6 +118,15 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "context": "Builds durable APIs and data-backed product systems.",
                 "evidence": "Published profile API and pgvector indexing flow.",
                 "display_order": 0,
+            },
+            {
+                "id": "skill_private",
+                "name": "Confidential systems",
+                "category": "Private",
+                "context": "Private skill context must not be indexed.",
+                "evidence": "Private evidence.",
+                "visibility": "private",
+                "display_order": 1,
             }
         ],
         "education": [
@@ -121,6 +143,19 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "outcome": "Built a foundation in distributed systems and databases.",
                 "display_order": 0,
                 "answer_priority": 2,
+            },
+            {
+                "id": "edu_private",
+                "institution": "Private Academy",
+                "credential": "Private credential",
+                "start_month": 1,
+                "start_year": 2015,
+                "end_month": 1,
+                "end_year": 2016,
+                "summary": "Private education detail.",
+                "outcome": "Should not be indexed.",
+                "visibility": "private",
+                "display_order": 1,
             }
         ],
         "achievements": [
@@ -134,6 +169,27 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "display_order": 0,
                 "answer_priority": 1,
                 "featured": True,
+            },
+            {
+                "id": "ach_private",
+                "title": "Private achievement",
+                "summary": "Private achievement detail.",
+                "outcome": "Should not be indexed.",
+                "visibility": "private",
+                "display_order": 1,
+            }
+        ],
+        "certifications": [
+            {
+                "id": "cert_private",
+                "name": "Private Certification",
+                "issuer": "Private Issuer",
+                "issue_month": 1,
+                "issue_year": 2022,
+                "summary": "Private certification detail.",
+                "evidence": "Should not be indexed.",
+                "visibility": "private",
+                "display_order": 0,
             }
         ],
         "personal_topics": [
@@ -142,6 +198,7 @@ async def _save_and_publish_profile(client: AsyncClient, headers: dict[str, str]
                 "category": "Interests",
                 "detail": "Enjoys building mechanical keyboards.",
                 "approved": True,
+                "featured": True,
                 "display_order": 0,
                 "answer_priority": 5,
             },
@@ -248,7 +305,13 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
             project_id,
         }
         assert "Private launch plan" not in {chunk["title"] for chunk in indexed_body["chunks"]}
+        assert "Confidential Advisor at Private Co" not in {chunk["title"] for chunk in indexed_body["chunks"]}
+        assert "Confidential systems" not in {chunk["title"] for chunk in indexed_body["chunks"]}
+        assert "Private credential at Private Academy" not in {chunk["title"] for chunk in indexed_body["chunks"]}
+        assert "Private Certification from Private Issuer" not in {chunk["title"] for chunk in indexed_body["chunks"]}
+        assert "Private achievement" not in {chunk["title"] for chunk in indexed_body["chunks"]}
         assert "Interests" in {chunk["title"] for chunk in indexed_body["chunks"]}
+        topic_chunk = next(chunk for chunk in indexed_body["chunks"] if chunk["title"] == "Interests")
 
         answer = await client.post(
             "/api/v1/ask",
@@ -312,6 +375,18 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert skill_debug.status_code == 200
         skill_body = skill_debug.json()
         assert skill_body["candidates"][0]["source_type"] == "skill"
+
+        topic_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What interests should I know about?"},
+            headers=headers,
+        )
+        assert topic_debug.status_code == 200
+        topic_candidate = next(
+            candidate for candidate in topic_debug.json()["candidates"]
+            if candidate["chunk_id"] == topic_chunk["id"]
+        )
+        assert topic_candidate["metadata"]["featured"] is True
 
         chronology_debug = await client.post(
             "/api/v1/profile/retrieval-debug",

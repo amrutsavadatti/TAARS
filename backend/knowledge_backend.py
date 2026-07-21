@@ -360,15 +360,22 @@ def _record_metadata(item: dict[str, Any], extra: dict[str, Any] | None = None) 
         "answer_priority": item.get("answer_priority"),
         "featured": bool(item.get("featured")),
         "is_current": bool(item.get("is_current")),
+        "visibility": item.get("visibility", "public"),
     }
     if extra:
         metadata.update(extra)
     return metadata
 
 
+def _is_public(item: dict[str, Any]) -> bool:
+    return item.get("visibility", "public") == "public"
+
+
 def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
     chunks: list[ProfileChunk] = []
     for item in snapshot.get("experiences", []):
+        if not _is_public(item):
+            continue
         title = _join([
             _clean(item.get("role")),
             f"at {_clean(item.get('organization'))}" if item.get("organization") else "",
@@ -386,7 +393,7 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
         ))
 
     for item in snapshot.get("projects", []):
-        if item.get("visibility", "public") != "public":
+        if not _is_public(item):
             continue
         technologies = item.get("technologies", [])
         description = _clean(item.get("summary")) or _join([
@@ -410,6 +417,8 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
         ))
 
     for item in snapshot.get("skills", []):
+        if not _is_public(item):
+            continue
         chunks.extend(_chunks(
             "skill", item.get("id"), _clean(item.get("name")),
             _join([
@@ -420,6 +429,8 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
         ))
 
     for item in snapshot.get("education", []):
+        if not _is_public(item):
+            continue
         title = _join([
             _clean(item.get("credential")), _clean(item.get("field")),
             f"at {_clean(item.get('institution'))}" if item.get("institution") else "",
@@ -437,6 +448,8 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
         ))
 
     for item in snapshot.get("certifications", []):
+        if not _is_public(item):
+            continue
         title = _join([
             _clean(item.get("name")),
             f"from {_clean(item.get('issuer'))}" if item.get("issuer") else "",
@@ -453,6 +466,8 @@ def build_profile_chunks(snapshot: dict[str, Any]) -> list[ProfileChunk]:
         ))
 
     for item in snapshot.get("achievements", []):
+        if not _is_public(item):
+            continue
         chunks.extend(_chunks(
             "achievement", item.get("id"), _clean(item.get("title")),
             _join([_clean(item.get("summary")), _clean(item.get("outcome"))]),

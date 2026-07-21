@@ -77,6 +77,7 @@ def normalize_experiences(experiences: list[ExperienceInput]) -> list[dict[str, 
                 "summary": _clean(exp.summary),
                 "outcome": _clean(exp.outcome),
                 "featured": exp.featured,
+                "visibility": exp.visibility,
                 "display_order": exp.display_order if exp.display_order is not None else index,
                 "answer_priority": exp.answer_priority if exp.answer_priority is not None else index,
             }
@@ -126,6 +127,7 @@ def normalize_skills(skills: list[SkillInput]) -> list[dict[str, Any]]:
                 "aliases": _clean_list(skill.aliases),
                 "context": _clean(skill.context),
                 "evidence": _clean(skill.evidence),
+                "visibility": skill.visibility,
                 "display_order": skill.display_order if skill.display_order is not None else index,
                 "answer_priority": skill.answer_priority if skill.answer_priority is not None else index,
             }
@@ -150,6 +152,7 @@ def normalize_education(education: list[EducationInput]) -> list[dict[str, Any]]
                 "is_current": item.is_current,
                 "summary": _clean(item.summary),
                 "outcome": _clean(item.outcome),
+                "visibility": item.visibility,
                 "display_order": item.display_order if item.display_order is not None else index,
                 "answer_priority": item.answer_priority if item.answer_priority is not None else index,
             }
@@ -170,6 +173,7 @@ def normalize_achievements(achievements: list[AchievementInput]) -> list[dict[st
                 "month": item.month,
                 "year": item.year,
                 "featured": item.featured,
+                "visibility": item.visibility,
                 "display_order": item.display_order if item.display_order is not None else index,
                 "answer_priority": item.answer_priority if item.answer_priority is not None else index,
             }
@@ -194,6 +198,7 @@ def normalize_certifications(certifications: list[CertificationInput]) -> list[d
                 "credential_url": _clean(item.credential_url),
                 "summary": _clean(item.summary),
                 "evidence": _clean(item.evidence),
+                "visibility": item.visibility,
                 "display_order": item.display_order if item.display_order is not None else index,
                 "answer_priority": item.answer_priority if item.answer_priority is not None else index,
             }
@@ -211,6 +216,7 @@ def normalize_personal_topics(topics: list[PersonalTopicInput]) -> list[dict[str
                 "category": _clean(topic.category),
                 "detail": _clean(topic.detail),
                 "approved": topic.approved,
+                "featured": topic.featured,
                 "display_order": topic.display_order if topic.display_order is not None else index,
                 "answer_priority": topic.answer_priority if topic.answer_priority is not None else index,
             }

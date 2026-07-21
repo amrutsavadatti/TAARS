@@ -126,17 +126,16 @@ Implemented:
 - Profile sections include achievements, approved personal topics, visibility, and display ordering.
 - Private projects and unapproved personal topics are excluded from indexing.
 - Featured state, display order, and answer priority are now preserved into profile chunks and used as bounded retrieval ranking signals.
-
-Remaining work:
-
-- The Profile UI still needs final owner controls for all emphasis fields across every item type.
-
-Implemented:
-
 - Detect broad summary questions such as "what should I know about Amrut?", "give me a quick overview", and "what is Amrut best known for?"
 - Use featured state, answer priority, and display order as stronger signals for broad questions across experiences, projects, achievements, and approved personal topics.
 - Keep explicit relevance dominant for targeted questions, including older work that directly matches the visitor's wording.
 - Add eval cases for broad summary, featured work, important projects, current projects, and broad background questions.
+- The Profile UI exposes owner controls for featured state, answer priority, current status, visibility or approval, and editable display rank across the item types that support those fields.
+- Per-item visibility is available for experiences, projects, skills, education, certifications, and achievements; approved personal topics remain the personal-topic publication gate.
+
+Remaining work:
+
+- Skill normalization approval is still not complete.
 
 ### 6. Preserve Conversation Continuity and Expose Transcripts
 

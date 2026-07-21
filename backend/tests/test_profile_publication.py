@@ -231,6 +231,7 @@ async def test_profile_draft_publication_snapshot_and_reload_lifecycle(tmp_path,
                 "summary": "Leads platform development.",
                 "outcome": "Created a clearer delivery path for product teams.",
                 "featured": False,
+                "visibility": "public",
                 "display_order": 0,
                 "answer_priority": 0,
             }
@@ -258,18 +259,22 @@ async def test_profile_draft_publication_snapshot_and_reload_lifecycle(tmp_path,
             "answer_priority": 0,
         }
         assert snapshot["skills"][0]["name"] == "Backend systems"
+        assert snapshot["skills"][0]["visibility"] == "public"
         assert snapshot["education"][0]["institution"] == "State University"
+        assert snapshot["education"][0]["visibility"] == "public"
         assert snapshot["achievements"][0]["title"] == "Launch award"
+        assert snapshot["achievements"][0]["visibility"] == "public"
         assert snapshot["personal_topics"] == [
             {
                 "id": reloaded_draft.json()["personal_topics"][0]["id"],
                 "type": "personal_topic",
                 "category": "Interests",
-                "detail": "Enjoys building useful AI products.",
-                "approved": True,
-                "display_order": 0,
-                "answer_priority": 0,
-            }
+                    "detail": "Enjoys building useful AI products.",
+                    "approved": True,
+                    "featured": False,
+                    "display_order": 0,
+                    "answer_priority": 0,
+                }
         ]
 
         duplicate_publish = await client.post("/api/v1/profile/publish", headers=headers)
