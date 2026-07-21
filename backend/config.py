@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     profile_partial_threshold: float = Field(default=0.10, ge=0.0, le=1.0)
     profile_supported_threshold: float = Field(default=0.15, ge=0.0, le=1.0)
     session_end_timeout_minutes: int = 10
+    retrieval_backend: Literal["postgres_pgvector", "cognee", "ab"] = "postgres_pgvector"
+    retrieval_ab_salt: str = "taars-retrieval-ab-v1"
+    cognee_dataset_prefix: str = "taars_profile"
 
     # --- Ingestion ---
     max_upload_size_mb: int = 10

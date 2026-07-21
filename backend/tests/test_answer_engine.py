@@ -105,6 +105,40 @@ async def test_answer_engine_uses_llm_streamer_for_supported_evidence():
 
 
 @pytest.mark.asyncio
+async def test_answer_engine_records_retrieval_experiment_metadata(monkeypatch):
+    monkeypatch.setattr("backend.answer_engine.settings.retrieval_backend", "ab")
+    monkeypatch.setattr("backend.answer_engine.settings.retrieval_ab_salt", "stable-test-salt")
+    engine = AnswerEngine(
+        knowledge_backend=FakeKnowledgeBackend(
+            [
+                EvidenceCandidate(
+                    chunk_id="chunk_1",
+                    source_type="experience",
+                    source_id="exp_1",
+                    title="Platform Lead at Beta Labs",
+                    quote="Leads backend platform development using FastAPI and PostgreSQL.",
+                    text="experience Platform Lead backend FastAPI PostgreSQL",
+                    metadata={},
+                    relevance=0.9,
+                )
+            ]
+        ),
+        token_streamer=fake_streamer,
+    )
+
+    response = await engine.answer(
+        await engine.plan(None, "test_owner", "What backend experience does Test Owner have?")
+    )
+
+    assert response.retrieval_experiment == {
+        "mode": "ab",
+        "assignment_salt": "stable-test-salt",
+        "backend": "fake_pgvector",
+        "backend_version": "fake-v1",
+    }
+
+
+@pytest.mark.asyncio
 async def test_answer_engine_refuses_without_sufficient_evidence():
     async def failing_streamer(system_prompt: str, user_message: str) -> AsyncIterator[str]:
         raise AssertionError("LLM should not be called for unanswerable questions")

@@ -65,6 +65,11 @@ Retrieval knobs for the active answer engine:
 - `RETRIEVAL_TOP_K`
 - `PROFILE_PARTIAL_THRESHOLD`
 - `PROFILE_SUPPORTED_THRESHOLD`
+- `RETRIEVAL_BACKEND`: `postgres_pgvector` (default), `cognee`, or `ab`
+- `RETRIEVAL_AB_SALT`: stable salt used for session-level A/B assignment
+- `COGNEE_DATASET_PREFIX`: dataset name prefix for Cognee profile snapshots
+
+When `RETRIEVAL_BACKEND=ab`, chat sessions are deterministically assigned to either pgvector or Cognee by `session_id`. Retrieval eval reports side-by-side backend results while answer generation stays in TAARS.
 
 ## Development
 

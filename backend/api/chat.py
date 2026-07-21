@@ -29,6 +29,7 @@ from fastapi.responses import StreamingResponse
 from backend.config import settings
 from backend.answer_engine import AnswerEngine
 from backend.database import get_db
+from backend.knowledge_backend import assigned_knowledge_backend
 from backend.owner import configured_owner_id
 from backend.sse import sse_data, sse_done, sse_event
 
@@ -88,8 +89,11 @@ async def _token_stream(
 
         # 3. Resolve evidence once, then stream the answer from that immutable plan.
         answer_streamer = getattr(request.app.state, "answer_streamer", None)
+        knowledge_backend = assigned_knowledge_backend(session_id)
         answer_engine = (
-            AnswerEngine(token_streamer=answer_streamer) if answer_streamer else AnswerEngine()
+            AnswerEngine(knowledge_backend=knowledge_backend, token_streamer=answer_streamer)
+            if answer_streamer
+            else AnswerEngine(knowledge_backend=knowledge_backend)
         )
         async with get_db() as db:
             plan = await answer_engine.plan(db, owner_id, question, history)

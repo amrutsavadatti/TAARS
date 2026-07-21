@@ -11,10 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.answer_engine import AnswerEngine
 from backend.config import settings
 from backend.knowledge_backend import (
-    DEFAULT_KNOWLEDGE_BACKEND,
     build_profile_chunks,
+    comparison_knowledge_backends,
     cosine_similarity,
     embed_text,
+    configured_knowledge_backend,
     meaningful_tokens,
     query_terms,
 )
@@ -26,6 +27,7 @@ from backend.profile_indexing_schemas import (
     RetrievalDebugCandidateResponse,
     RetrievalDebugResponse,
     RetrievalDebugSubquestionResponse,
+    RetrievalEvalBackendCaseResponse,
     RetrievalEvalCaseResponse,
     RetrievalEvalResponse,
 )
@@ -40,7 +42,7 @@ from backend.profile_service import (
 
 
 async def get_index_status(db: AsyncSession, owner_id: str) -> ProfileIndexStatusResponse:
-    return await DEFAULT_KNOWLEDGE_BACKEND.status(db, owner_id)
+    return await configured_knowledge_backend().status(db, owner_id)
 
 
 async def index_and_activate_profile(
@@ -53,14 +55,18 @@ async def index_and_activate_profile(
     if target is None:
         raise ValueError("Publish a profile candidate before indexing.")
 
-    chunks = await DEFAULT_KNOWLEDGE_BACKEND.index_snapshot(db, target)
+    chunks = []
+    for backend in comparison_knowledge_backends():
+        indexed_chunks = await backend.index_snapshot(db, target)
+        if backend.name == "postgres_pgvector":
+            chunks = indexed_chunks
     await activate_snapshot(db, target)
     await db.commit()
     return await get_index_status(db, owner_id), chunks
 
 
 async def answer_question(db: AsyncSession, owner_id: str, question: str) -> AskResponse:
-    engine = AnswerEngine()
+    engine = AnswerEngine(knowledge_backend=configured_knowledge_backend())
     return await engine.answer(await engine.plan(db, owner_id, question))
 
 
@@ -107,9 +113,45 @@ async def _record_question_plan_log(db: AsyncSession, owner_id: str, question: s
     await db.flush()
 
 
+def _source_matches(
+    expected_status: AnswerStatus,
+    selected_source_ids: list[str],
+    expected_source_ids: list[str],
+    selected_source_types: list[str],
+    expected_source_types: list[str],
+) -> bool:
+    if expected_status == "UNANSWERABLE":
+        return not selected_source_ids
+    if expected_source_ids:
+        return selected_source_ids[:len(expected_source_ids)] == expected_source_ids
+    return bool(set(expected_source_types) & set(selected_source_types))
+
+
+def _eval_case_passed(
+    actual_status: AnswerStatus,
+    expected_status: AnswerStatus,
+    selected_source_ids: list[str],
+    expected_source_ids: list[str],
+    selected_source_types: list[str],
+    expected_source_types: list[str],
+) -> bool:
+    return actual_status == expected_status and _source_matches(
+        expected_status,
+        selected_source_ids,
+        expected_source_ids,
+        selected_source_types,
+        expected_source_types,
+    )
+
+
 async def debug_retrieval(
-    db: AsyncSession, owner_id: str, question: str, *, limit: int
+    db: AsyncSession, owner_id: str, question: str, *, limit: int, backend_name: str | None = None
 ) -> RetrievalDebugResponse:
+    backend = (
+        configured_knowledge_backend()
+        if backend_name is None
+        else next(item for item in comparison_knowledge_backends() if item.name == backend_name)
+    )
     question_plan = await DEFAULT_QUESTION_PLANNER.plan(question)
     await _record_question_plan_log(db, owner_id, question, question_plan, "retrieval_debug")
     await db.commit()
@@ -119,8 +161,8 @@ async def debug_retrieval(
             question=question,
             answer_status="UNANSWERABLE",
             snapshot_version=0,
-            knowledge_backend=DEFAULT_KNOWLEDGE_BACKEND.name,
-            knowledge_backend_version=DEFAULT_KNOWLEDGE_BACKEND.version,
+            knowledge_backend=backend.name,
+            knowledge_backend_version=backend.version,
             planned_subquestions=planned_subquestions,
             unsupported_questions=[item.text for item in question_plan.disallowed],
             query_terms=sorted(query_terms(question)),
@@ -133,7 +175,7 @@ async def debug_retrieval(
     unsupported_questions = [item.text for item in question_plan.disallowed]
     has_partial_allowed_subquestion = False
     for subquestion in question_plan.allowed:
-        debug = await DEFAULT_KNOWLEDGE_BACKEND.retrieve_debug(
+        debug = await backend.retrieve_debug(
             db, owner_id, subquestion.text, limit=limit
         )
         debug_results.append(debug)
@@ -172,8 +214,8 @@ async def debug_retrieval(
         question=question,
         answer_status=status,
         snapshot_version=snapshot_version,
-        knowledge_backend=DEFAULT_KNOWLEDGE_BACKEND.name,
-        knowledge_backend_version=DEFAULT_KNOWLEDGE_BACKEND.version,
+        knowledge_backend=backend.name,
+        knowledge_backend_version=backend.version,
         planned_subquestions=planned_subquestions,
         unsupported_questions=unsupported_questions,
         query_terms=all_query_terms,
@@ -210,6 +252,7 @@ async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalRe
     cases_path = Path(__file__).resolve().parent / "evals" / "retrieval_cases.json"
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
     results: list[RetrievalEvalCaseResponse] = []
+    backend_results: dict[str, list[RetrievalEvalBackendCaseResponse]] = {}
     for case in cases:
         debug = await debug_retrieval(db, owner_id, case["question"], limit=5)
         expected_source_ids = list(case.get("expected_source_ids", []))
@@ -217,13 +260,14 @@ async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalRe
         expected_source_types = list(case.get("expected_source_types", []))
         selected_source_types = [item.source_type for item in debug.selected_evidence]
         expected_status = case["expected_status"]
-        status_matches = debug.answer_status == expected_status
-        if expected_status == "UNANSWERABLE":
-            source_matches = not debug.selected_evidence
-        elif expected_source_ids:
-            source_matches = selected_source_ids[:len(expected_source_ids)] == expected_source_ids
-        else:
-            source_matches = bool(set(expected_source_types) & set(selected_source_types))
+        passed = _eval_case_passed(
+            debug.answer_status,
+            expected_status,
+            selected_source_ids,
+            expected_source_ids,
+            selected_source_types,
+            expected_source_types,
+        )
         top_candidate = debug.candidates[0] if debug.candidates else None
         results.append(
             RetrievalEvalCaseResponse(
@@ -239,9 +283,51 @@ async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalRe
                 top_candidate_source_type=top_candidate.source_type if top_candidate else None,
                 top_candidate_relevance=top_candidate.final_relevance if top_candidate else None,
                 selected_evidence=debug.selected_evidence,
-                passed=status_matches and source_matches,
+                passed=passed,
             )
         )
+        for backend in comparison_knowledge_backends():
+            try:
+                backend_debug = await debug_retrieval(db, owner_id, case["question"], limit=5, backend_name=backend.name)
+                backend_selected_source_ids = [item.source_id for item in backend_debug.selected_evidence]
+                backend_selected_source_types = [item.source_type for item in backend_debug.selected_evidence]
+                backend_passed = _eval_case_passed(
+                    backend_debug.answer_status,
+                    expected_status,
+                    backend_selected_source_ids,
+                    expected_source_ids,
+                    backend_selected_source_types,
+                    expected_source_types,
+                )
+                backend_top_candidate = backend_debug.candidates[0] if backend_debug.candidates else None
+                backend_results.setdefault(backend.name, []).append(
+                    RetrievalEvalBackendCaseResponse(
+                        backend_name=backend.name,
+                        backend_version=backend.version,
+                        passed=backend_passed,
+                        actual_status=backend_debug.answer_status,
+                        selected_source_ids=backend_selected_source_ids,
+                        selected_source_types=backend_selected_source_types,
+                        top_candidate_title=backend_top_candidate.title if backend_top_candidate else None,
+                        top_candidate_source_type=backend_top_candidate.source_type if backend_top_candidate else None,
+                        top_candidate_relevance=backend_top_candidate.final_relevance if backend_top_candidate else None,
+                    )
+                )
+            except Exception as exc:
+                backend_results.setdefault(backend.name, []).append(
+                    RetrievalEvalBackendCaseResponse(
+                        backend_name=backend.name,
+                        backend_version=backend.version,
+                        passed=False,
+                        actual_status="ERROR",
+                        selected_source_ids=[],
+                        selected_source_types=[],
+                        top_candidate_title=None,
+                        top_candidate_source_type=None,
+                        top_candidate_relevance=None,
+                        error=str(exc)[:500],
+                    )
+                )
     passed = sum(1 for item in results if item.passed)
     failed_case_ids = [item.id for item in results if not item.passed]
     return RetrievalEvalResponse(
@@ -251,6 +337,7 @@ async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalRe
         pass_rate=round(passed / len(results), 4) if results else 0.0,
         failed_case_ids=failed_case_ids,
         cases=results,
+        backend_results=backend_results,
     )
 
 

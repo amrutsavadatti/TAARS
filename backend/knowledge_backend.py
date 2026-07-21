@@ -928,3 +928,247 @@ class PostgresPgvectorKnowledgeBackend:
 
 
 DEFAULT_KNOWLEDGE_BACKEND = PostgresPgvectorKnowledgeBackend()
+
+
+def _stable_assignment(session_id: str) -> str:
+    digest = hashlib.sha256(f"{settings.retrieval_ab_salt}:{session_id}".encode("utf-8")).digest()
+    return "postgres_pgvector" if digest[0] < 128 else "cognee"
+
+
+def _cognee_dataset_name(owner_id: str, snapshot_version: int) -> str:
+    safe_owner = re.sub(r"[^a-zA-Z0-9_]+", "_", owner_id).strip("_") or "owner"
+    return f"{settings.cognee_dataset_prefix}_{safe_owner}_v{snapshot_version}"
+
+
+_COGNEE_INDEXED_DATASETS: dict[str, dict[str, Any]] = {}
+
+
+def _cognee_document_text(chunk: ProfileChunk) -> str:
+    metadata = {
+        "source_type": chunk.source_type,
+        "source_id": chunk.source_id,
+        "title": chunk.title,
+        "quote": chunk.quote,
+        "metadata": chunk.metadata,
+    }
+    return f"TAARS_SOURCE {metadata}\n{chunk.text}"
+
+
+def _context_items(results: Any) -> list[tuple[str, Any]]:
+    if isinstance(results, str):
+        return [(results, results)]
+    if isinstance(results, dict):
+        value = results.get("search_result") or results.get("text") or results.get("context")
+        return [(str(value), results)] if value else []
+    if isinstance(results, list):
+        items: list[tuple[str, Any]] = []
+        for item in results:
+            items.extend(_context_items(item))
+        return items
+    text_value = getattr(results, "text", None) or getattr(results, "search_result", None)
+    return [(str(text_value), results)] if text_value else []
+
+
+def _candidate_from_context(
+    question: str,
+    context: str,
+    raw_result: Any,
+    chunks: list[ProfileChunk],
+    index: int,
+) -> EvidenceCandidate | None:
+    context_terms = meaningful_tokens(context)
+    if not context_terms:
+        return None
+    best_chunk: ProfileChunk | None = None
+    best_overlap = -1.0
+    for chunk in chunks:
+        overlap = len(context_terms & meaningful_tokens(chunk.text)) / max(1, len(context_terms))
+        if overlap > best_overlap:
+            best_chunk = chunk
+            best_overlap = overlap
+    if best_chunk is None:
+        return None
+    _, relevance = _score_components(question, best_chunk.text, 0.0, best_chunk.source_type, best_chunk.metadata)
+    return EvidenceCandidate(
+        chunk_id=f"cognee_context_{index}_{best_chunk.source_id}_{best_chunk.metadata.get('passage_index', 0)}",
+        source_type=best_chunk.source_type,
+        source_id=best_chunk.source_id,
+        title=best_chunk.title,
+        quote=best_chunk.quote,
+        text=best_chunk.text,
+        metadata={
+            **best_chunk.metadata,
+            "cognee_context": context[:2000],
+            "cognee_context_index": index,
+            "cognee_raw_type": type(raw_result).__name__,
+            "cognee_raw_id": (
+                str(raw_result.get("id"))
+                if isinstance(raw_result, dict) and raw_result.get("id") is not None
+                else str(getattr(raw_result, "id", ""))
+            ),
+        },
+        relevance=relevance,
+    )
+
+
+class CogneeKnowledgeBackend:
+    """Cognee retrieval adapter; TAARS still owns final answer generation."""
+
+    name = "cognee"
+    version = "cognee-chunks-v1"
+
+    async def status(self, db: AsyncSession, owner_id: str) -> ProfileIndexStatusResponse:
+        active = await get_active_snapshot(db, owner_id)
+        candidate = await get_candidate_snapshot(db, owner_id)
+        indexed = _COGNEE_INDEXED_DATASETS.get(owner_id)
+        indexed_version = indexed["snapshot_version"] if indexed else None
+        return ProfileIndexStatusResponse(
+            owner_id=owner_id,
+            published_version=active.version if active else None,
+            candidate_version=candidate.version if candidate else None,
+            indexed_version=indexed_version,
+            indexed_backend_version=self.version if indexed else None,
+            indexed_at=indexed["indexed_at"] if indexed else None,
+            chunk_count=indexed["chunk_count"] if indexed else 0,
+            is_stale=bool(
+                active and (
+                    indexed is None
+                    or indexed_version != active.version
+                    or indexed["backend_version"] != self.version
+                )
+            ),
+            requested_embedding_provider="cognee",
+            actual_embedding_provider="cognee",
+            embedding_model=None,
+            embedding_fallback_used=False,
+            last_embedding_error=None,
+        )
+
+    async def index_snapshot(
+        self, db: AsyncSession, snapshot: PublishedProfileSnapshot
+    ) -> list[ProfileIndexChunk]:
+        try:
+            import cognee
+        except ImportError as exc:
+            raise ValueError("Cognee backend is selected but the cognee package is not installed.") from exc
+
+        chunks = build_profile_chunks(snapshot.snapshot)
+        dataset = _cognee_dataset_name(snapshot.owner_id, snapshot.version)
+        documents = [_cognee_document_text(chunk) for chunk in chunks]
+        if documents:
+            await cognee.add(documents, dataset_name=dataset, node_set=[snapshot.owner_id, f"profile_v{snapshot.version}"])
+            await cognee.cognify(datasets=[dataset], incremental_loading=False)
+        _COGNEE_INDEXED_DATASETS[snapshot.owner_id] = {
+            "snapshot_version": snapshot.version,
+            "backend_version": self.version,
+            "dataset": dataset,
+            "chunk_count": len(chunks),
+            "indexed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        return []
+
+    async def retrieve(
+        self, db: AsyncSession, owner_id: str, question: str, *, limit: int = 3
+    ) -> RetrievalResult:
+        debug = await self.retrieve_debug(db, owner_id, question, limit=limit)
+        return RetrievalResult(
+            owner_name=debug.owner_name,
+            snapshot_version=debug.snapshot_version,
+            candidates=[
+                EvidenceCandidate(
+                    chunk_id=item.chunk_id,
+                    source_type=item.source_type,
+                    source_id=item.source_id,
+                    title=item.title,
+                    quote=item.quote,
+                    text=item.text,
+                    metadata=item.metadata,
+                    relevance=item.final_relevance,
+                )
+                for item in debug.candidates[:limit]
+            ],
+        )
+
+    async def retrieve_debug(
+        self, db: AsyncSession, owner_id: str, question: str, *, limit: int = 3
+    ) -> RetrievalDebugResult:
+        try:
+            import cognee
+            from cognee import SearchType
+        except ImportError as exc:
+            raise ValueError("Cognee backend is selected but the cognee package is not installed.") from exc
+
+        snapshot = await get_active_snapshot(db, owner_id)
+        if snapshot is None:
+            raise ValueError("Publish and index a profile before using Cognee retrieval.")
+
+        chunks = build_profile_chunks(snapshot.snapshot)
+        dataset = _cognee_dataset_name(owner_id, snapshot.version)
+        indexed = _COGNEE_INDEXED_DATASETS.get(owner_id)
+        if indexed is None or indexed["snapshot_version"] != snapshot.version:
+            raise ValueError("Index the published profile with Cognee before using Cognee retrieval.")
+        results = await cognee.search(
+            question,
+            query_type=SearchType.CHUNKS,
+            datasets=[dataset],
+            top_k=max(limit * 4, limit),
+            only_context=True,
+        )
+        candidates = [
+            candidate
+            for index, (context, raw_result) in enumerate(_context_items(results), start=1)
+            if (candidate := _candidate_from_context(question, context, raw_result, chunks, index)) is not None
+        ]
+        ranked = sorted(candidates, key=lambda candidate: (candidate.relevance, candidate.title), reverse=True)
+        return RetrievalDebugResult(
+            owner_name=_clean(snapshot.snapshot.get("owner_name")),
+            snapshot_version=snapshot.version,
+            query_terms=sorted(query_terms(question)),
+            expanded_terms=sorted(meaningful_tokens(question)),
+            candidates=[
+                RetrievalDebugCandidate(
+                    rank=index,
+                    chunk_id=candidate.chunk_id,
+                    source_type=candidate.source_type,
+                    source_id=candidate.source_id,
+                    title=candidate.title,
+                    quote=candidate.quote,
+                    text=candidate.text,
+                    metadata=candidate.metadata,
+                    vector_score=0.0,
+                    lexical_overlap=0.0,
+                    final_relevance=candidate.relevance,
+                    selected=index <= limit and candidate.relevance >= settings.profile_partial_threshold,
+                )
+                for index, candidate in enumerate(ranked, start=1)
+            ],
+        )
+
+
+COGNEE_KNOWLEDGE_BACKEND = CogneeKnowledgeBackend()
+
+
+def knowledge_backend_by_name(name: str) -> KnowledgeBackend:
+    if name == DEFAULT_KNOWLEDGE_BACKEND.name:
+        return DEFAULT_KNOWLEDGE_BACKEND
+    if name == COGNEE_KNOWLEDGE_BACKEND.name:
+        return COGNEE_KNOWLEDGE_BACKEND
+    raise ValueError(f"Unknown retrieval backend: {name}")
+
+
+def configured_knowledge_backend() -> KnowledgeBackend:
+    if settings.retrieval_backend == "cognee":
+        return COGNEE_KNOWLEDGE_BACKEND
+    return DEFAULT_KNOWLEDGE_BACKEND
+
+
+def assigned_knowledge_backend(session_id: str | None = None) -> KnowledgeBackend:
+    if settings.retrieval_backend == "ab" and session_id:
+        return knowledge_backend_by_name(_stable_assignment(session_id))
+    return configured_knowledge_backend()
+
+
+def comparison_knowledge_backends() -> list[KnowledgeBackend]:
+    if settings.retrieval_backend in {"cognee", "ab"}:
+        return [DEFAULT_KNOWLEDGE_BACKEND, COGNEE_KNOWLEDGE_BACKEND]
+    return [DEFAULT_KNOWLEDGE_BACKEND]

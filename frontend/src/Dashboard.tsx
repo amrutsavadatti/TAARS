@@ -255,6 +255,19 @@ interface RetrievalEvalCase {
   passed: boolean;
 }
 
+interface RetrievalEvalBackendCase {
+  backend_name: string;
+  backend_version: string;
+  passed: boolean;
+  actual_status: AskResponse["status"] | "ERROR";
+  selected_source_ids: string[];
+  selected_source_types: string[];
+  top_candidate_title: string | null;
+  top_candidate_source_type: string | null;
+  top_candidate_relevance: number | null;
+  error: string | null;
+}
+
 interface RetrievalEvalResponse {
   total: number;
   passed: number;
@@ -262,6 +275,7 @@ interface RetrievalEvalResponse {
   pass_rate: number;
   failed_case_ids: string[];
   cases: RetrievalEvalCase[];
+  backend_results: Record<string, RetrievalEvalBackendCase[]>;
 }
 
 interface EvidenceSourceTypeMetric {
@@ -2444,6 +2458,21 @@ function RetrievalDebugView({
               </article>
             ))}
           </div>
+          {Object.keys(evalResult.backend_results ?? {}).length > 0 && (
+            <div className="backend-eval-grid">
+              {Object.entries(evalResult.backend_results).map(([backend, cases]) => {
+                const passed = cases.filter((item) => item.passed).length;
+                const errored = cases.filter((item) => item.error).length;
+                return (
+                  <article className="metric-card" key={backend}>
+                    <p>{backend}</p>
+                    <strong>{passed}/{cases.length}</strong>
+                    <span>{errored ? `${errored} error${errored === 1 ? "" : "s"}` : cases[0]?.backend_version || "No version"}</span>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 

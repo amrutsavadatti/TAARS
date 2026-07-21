@@ -159,6 +159,14 @@ class AnswerEngine:
         self.token_streamer = token_streamer
         self.question_planner = question_planner
 
+    def _retrieval_experiment_metadata(self) -> dict[str, str]:
+        return {
+            "mode": settings.retrieval_backend,
+            "assignment_salt": settings.retrieval_ab_salt if settings.retrieval_backend == "ab" else "",
+            "backend": self.knowledge_backend.name,
+            "backend_version": self.knowledge_backend.version,
+        }
+
     async def plan(
         self,
         db: AsyncSession,
@@ -176,6 +184,7 @@ class AnswerEngine:
                 knowledge_backend=self.knowledge_backend.name,
                 knowledge_backend_version=self.knowledge_backend.version,
                 unsupported_questions=unsupported_questions,
+                retrieval_experiment=self._retrieval_experiment_metadata(),
             )
             return AnswerPlan(
                 metadata,
@@ -231,6 +240,7 @@ class AnswerEngine:
             knowledge_backend=self.knowledge_backend.name,
             knowledge_backend_version=self.knowledge_backend.version,
             unsupported_questions=unsupported_questions,
+            retrieval_experiment=self._retrieval_experiment_metadata(),
         )
         if status == "UNANSWERABLE":
             answer = _unanswerable_response(owner_name)

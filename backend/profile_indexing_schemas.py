@@ -59,6 +59,7 @@ class AnswerMetadata(BaseModel):
     knowledge_backend: str
     knowledge_backend_version: str
     unsupported_questions: list[str] = Field(default_factory=list)
+    retrieval_experiment: dict = Field(default_factory=dict)
 
 
 class AskResponse(AnswerMetadata):
@@ -116,6 +117,19 @@ class RetrievalEvalCaseResponse(BaseModel):
     passed: bool
 
 
+class RetrievalEvalBackendCaseResponse(BaseModel):
+    backend_name: str
+    backend_version: str
+    passed: bool
+    actual_status: AnswerStatus | str
+    selected_source_ids: list[str]
+    selected_source_types: list[str]
+    top_candidate_title: str | None
+    top_candidate_source_type: str | None
+    top_candidate_relevance: float | None
+    error: str | None = None
+
+
 class RetrievalEvalResponse(BaseModel):
     total: int
     passed: int
@@ -123,3 +137,4 @@ class RetrievalEvalResponse(BaseModel):
     pass_rate: float
     failed_case_ids: list[str]
     cases: list[RetrievalEvalCaseResponse]
+    backend_results: dict[str, list[RetrievalEvalBackendCaseResponse]] = Field(default_factory=dict)

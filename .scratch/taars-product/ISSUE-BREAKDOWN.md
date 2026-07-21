@@ -244,7 +244,7 @@ Remaining work:
 
 ### 10. A/B Test Cognee Against PostgreSQL/pgvector Retrieval
 
-**Status:** Not started
+**Status:** Partial
 
 **Blocked by:** 9
 
@@ -257,7 +257,16 @@ Both variants receive the same published canonical snapshot and use the same ans
 Current state:
 
 - The `KnowledgeBackend` contract exists for pgvector.
-- Cognee adapter, assignment, and comparison dashboard are not implemented.
+- A Cognee retrieval adapter exists behind the same `KnowledgeBackend` contract and keeps answer generation in TAARS.
+- `RETRIEVAL_BACKEND` can select `postgres_pgvector`, `cognee`, or session-stable `ab`.
+- Retrieval eval reports side-by-side backend results for pgvector and Cognee when Cognee/A-B mode is enabled.
+- The dashboard shows per-backend eval pass counts.
+- Answer metadata records retrieval experiment mode, assignment salt, backend, and backend version.
+
+Remaining work:
+
+- Harden Cognee operational setup, credentials, and dataset lifecycle cleanup.
+- Add latency, token, and cost comparison metrics to the quality dashboard.
 
 ## Dependency Graph
 
