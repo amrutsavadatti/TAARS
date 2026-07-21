@@ -5,6 +5,7 @@ import sys
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
 
 def _fresh_backend_modules() -> None:
@@ -123,6 +124,10 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
         assert indexed_body["candidate_version"] is None
         assert indexed_body["indexed_version"] == 1
         assert indexed_body["indexed_backend_version"] == "profile-hash-384-v3"
+        assert indexed_body["requested_embedding_provider"] == "openai"
+        assert indexed_body["actual_embedding_provider"] == "hash"
+        assert indexed_body["embedding_fallback_used"] is True
+        assert indexed_body["last_embedding_error"] is None
         assert indexed_body["chunk_count"] >= 3
         assert {chunk["source_id"] for chunk in indexed_body["chunks"]} >= {
             published_v1["snapshot"]["experiences"][0]["id"],
@@ -149,6 +154,71 @@ async def test_published_profile_can_be_indexed_and_queried_with_evidence(tmp_pa
             saved["skills"][0]["id"],
         }
         assert answer_body["evidence"][0]["quote"]
+
+        debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What backend experience does Test Owner have?"},
+            headers=headers,
+        )
+        assert debug.status_code == 200
+        debug_body = debug.json()
+        assert debug_body["answer_status"] == "SUPPORTED"
+        assert debug_body["snapshot_version"] == 1
+        assert debug_body["knowledge_backend"] == "postgres_pgvector"
+        assert "backend" in debug_body["query_terms"]
+        assert debug_body["expanded_terms"]
+        assert debug_body["candidates"]
+        assert debug_body["selected_evidence"]
+        top_candidate = debug_body["candidates"][0]
+        assert top_candidate["rank"] == 1
+        assert top_candidate["selected"] is True
+        assert top_candidate["source_id"] in {
+            published_v1["snapshot"]["experiences"][0]["id"],
+            project_id,
+            saved["skills"][0]["id"],
+        }
+        assert 0 <= top_candidate["lexical_overlap"] <= 1
+        assert 0 <= top_candidate["final_relevance"] <= 1
+
+        weather_debug = await client.post(
+            "/api/v1/profile/retrieval-debug",
+            json={"question": "What is weather at Amrut's current location?"},
+            headers=headers,
+        )
+        assert weather_debug.status_code == 200
+        weather_debug_body = weather_debug.json()
+        assert weather_debug_body["answer_status"] == "UNANSWERABLE"
+        assert weather_debug_body["planned_subquestions"] == [
+            {
+                "text": "What is weather at Amrut's current location?",
+                "allowed": False,
+                "domain": "external_or_live",
+                "reason": "Requires live, external, or non-profile information.",
+            }
+        ]
+        assert weather_debug_body["selected_evidence"] == []
+        assert weather_debug_body["candidates"] == []
+
+        models = importlib.import_module("backend.models")
+        async with database.get_db() as db:
+            log_result = await db.execute(
+                select(models.QuestionPlanLog)
+                .where(models.QuestionPlanLog.question == "What is weather at Amrut's current location?")
+            )
+            question_plan_log = log_result.scalar_one()
+        assert question_plan_log.planned_subquestions[0]["allowed"] is False
+
+        eval_response = await client.post("/api/v1/profile/retrieval-eval", headers=headers)
+        assert eval_response.status_code == 200
+        eval_body = eval_response.json()
+        assert eval_body["total"] == 4
+        assert eval_body["passed"] + eval_body["failed"] == 4
+        assert eval_body["pass_rate"] == round(eval_body["passed"] / eval_body["total"], 4)
+        assert eval_body["failed_case_ids"] == [
+            case["id"] for case in eval_body["cases"] if not case["passed"]
+        ]
+        assert eval_body["cases"][0]["question"]
+        assert "actual_status" in eval_body["cases"][0]
 
         skills_answer = await client.post(
             "/api/v1/ask",

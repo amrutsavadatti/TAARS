@@ -25,6 +25,11 @@ class ProfileIndexStatusResponse(BaseModel):
     indexed_at: str | None
     chunk_count: int
     is_stale: bool
+    requested_embedding_provider: str | None
+    actual_embedding_provider: str | None
+    embedding_model: str | None
+    embedding_fallback_used: bool
+    last_embedding_error: str | None
 
 
 class ProfileIndexResponse(ProfileIndexStatusResponse):
@@ -33,6 +38,11 @@ class ProfileIndexResponse(ProfileIndexStatusResponse):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
+
+
+class RetrievalDebugRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    limit: int = Field(default=5, ge=1, le=25)
 
 
 class AnswerEvidence(BaseModel):
@@ -48,7 +58,66 @@ class AnswerMetadata(BaseModel):
     snapshot_version: int
     knowledge_backend: str
     knowledge_backend_version: str
+    unsupported_questions: list[str] = Field(default_factory=list)
 
 
 class AskResponse(AnswerMetadata):
     answer: str
+
+
+class RetrievalDebugCandidateResponse(BaseModel):
+    rank: int
+    chunk_id: str
+    source_type: str
+    source_id: str
+    title: str
+    quote: str
+    vector_score: float
+    lexical_overlap: float
+    final_relevance: float
+    selected: bool
+    metadata: dict
+
+
+class RetrievalDebugSubquestionResponse(BaseModel):
+    text: str
+    allowed: bool
+    domain: str
+    reason: str
+
+
+class RetrievalDebugResponse(BaseModel):
+    question: str
+    answer_status: AnswerStatus
+    snapshot_version: int
+    knowledge_backend: str
+    knowledge_backend_version: str
+    planned_subquestions: list[RetrievalDebugSubquestionResponse]
+    unsupported_questions: list[str] = Field(default_factory=list)
+    query_terms: list[str]
+    expanded_terms: list[str]
+    selected_evidence: list[AnswerEvidence]
+    candidates: list[RetrievalDebugCandidateResponse]
+
+
+class RetrievalEvalCaseResponse(BaseModel):
+    id: str
+    question: str
+    expected_status: AnswerStatus
+    actual_status: AnswerStatus
+    expected_source_types: list[str]
+    selected_source_types: list[str]
+    top_candidate_title: str | None
+    top_candidate_source_type: str | None
+    top_candidate_relevance: float | None
+    selected_evidence: list[AnswerEvidence]
+    passed: bool
+
+
+class RetrievalEvalResponse(BaseModel):
+    total: int
+    passed: int
+    failed: int
+    pass_rate: float
+    failed_case_ids: list[str]
+    cases: list[RetrievalEvalCaseResponse]

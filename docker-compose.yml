@@ -48,17 +48,6 @@ services:
       retries: 5
     restart: unless-stopped
 
-  chromadb:
-    image: chromadb/chroma:latest
-    ports:
-      - "8001:8000"
-    volumes:
-      - ./data/chroma:/chroma/chroma
-    environment:
-      - CHROMA_SERVER_AUTH_CREDENTIALS_PROVIDER=chromadb.auth.token.TokenConfigServerAuthCredentialsProvider
-      - ALLOW_RESET=true
-    restart: unless-stopped
-
 volumes:
   postgres_data:
   valkey_data:

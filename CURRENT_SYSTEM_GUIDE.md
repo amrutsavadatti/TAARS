@@ -2,7 +2,7 @@
 
 This document describes the current implementation as it exists in the codebase. It is meant for reviewing, tuning, and debugging the assistant pipeline.
 
-The most important thing to know: the current visitor chat path uses the canonical profile plus PostgreSQL/pgvector retrieval. The older `/ingest` document upload and Chroma RAG path still exists, but it does not currently feed the visitor chat engine.
+The most important thing to know: the current visitor chat path uses the canonical profile plus PostgreSQL/pgvector retrieval. The older document-upload vector-store path has been removed so tuning work stays on the active profile-grounded system.
 
 ## Current Product Flow
 
@@ -365,45 +365,43 @@ Some config values are legacy for the current visitor path:
 - `enable_reranking`
 - `rerank_top_n`
 - `rerank_model`
-- `vector_db`
-- `chroma_persist_dir`
 
-Those belong mostly to the older Chroma/document RAG path and do not currently tune the active pgvector answer engine.
+Those are no longer part of the active profile-grounded answer engine.
 
-Docker Compose starts Postgres, Valkey, Chroma, backend, and frontend. It sets `DATABASE_URL` for the backend container, but it does not set `VALKEY_URL`. Since the default is `redis://localhost:6379`, the backend container may try to connect to itself instead of the `valkey` service unless `.env` overrides it to:
+Docker Compose starts Postgres, Valkey, backend, and frontend. It sets `DATABASE_URL` for the backend container, but it does not set `VALKEY_URL`. Since the default is `redis://localhost:6379`, the backend container may try to connect to itself instead of the `valkey` service unless `.env` overrides it to:
 
 ```text
 VALKEY_URL=redis://valkey:6379
 ```
 
-## Legacy Chroma Path
+## Removed Legacy Document RAG Path
 
-The old document ingestion path still exists:
+The old document-upload vector-store path has been removed. These endpoints and modules should not be used or recreated when tuning the current visitor assistant:
 
 ```text
 POST /api/v1/ingest
+GET /api/v1/documents
+DELETE /api/v1/documents/{doc_id}
 ```
 
-It accepts PDFs, images, TXT, Markdown, and DOCX depending on config. It parses files, chunks text, embeds chunks, and writes them to Chroma.
-
-Related files:
+Removed files:
 
 - `backend/core/chunker.py`
 - `backend/core/retriever.py`
 - `backend/core/rag_engine.py`
-- `backend/core/prompt_builder.py`
-- `backend/core/vector_store.py`
+- `backend/core/embeddings.py`
+- `backend/storage/vector_store.py`
 - `backend/api/ingest.py`
+- `backend/api/documents.py`
+- `backend/ingestion/pipeline.py`
+- `scripts/ingest_all.py`
 
-This path is not the current source for widget answers. Uploading documents there will not improve the active visitor assistant unless the chat system is rewired back to it.
-
-This is also why the README can be misleading: it still heavily describes the Chroma RAG implementation.
+Resume import still uses `backend/ingestion/parser.py` and parser implementations to read PDF/DOCX content into the canonical profile draft. That parser path is not a retrieval backend.
 
 ## Current Risks
 
 The biggest quality risks are:
 
-- The live answer path and legacy Chroma path both exist, so it is easy to tune the wrong system.
 - OpenAI embedding failures silently fall back to hash embeddings.
 - The backend version string may still say `openai` even if individual embedding calls fell back to hash.
 - Retrieval thresholds are very low.
@@ -412,7 +410,6 @@ The biggest quality risks are:
 - Owner ranking, recency, and impact are not currently part of the retrieval score.
 - Explanation questions are forced into extractive-only partial answers.
 - The chat API currently checks that an API key exists, but does not validate it as a real tenant/widget key.
-- The old Chroma vector store cache is single-owner oriented and should not be treated as tenant-ready.
 
 ## Tuning Recommendations
 
@@ -474,5 +471,3 @@ The next useful engineering slices are:
 - Split long profile records into smaller chunks with stable source ids.
 - Make embedding provider failures explicit and visible in index status.
 - Add ranking weights for owner display order, recency, and featured projects.
-- Update or deprecate README sections that still describe Chroma as the main assistant path.
-

@@ -12,11 +12,16 @@ from backend.profile_indexing_schemas import (
     ProfileIndexChunkResponse,
     ProfileIndexResponse,
     ProfileIndexStatusResponse,
+    RetrievalDebugRequest,
+    RetrievalDebugResponse,
+    RetrievalEvalResponse,
 )
 from backend.profile_indexing_service import (
     answer_question,
+    debug_retrieval,
     get_index_status,
     index_and_activate_profile,
+    run_retrieval_eval,
 )
 
 router = APIRouter(tags=["profile-indexing"])
@@ -80,5 +85,32 @@ async def ask_question(body: AskRequest, x_api_key: str | None = Header(default=
     async with get_db() as db:
         try:
             return await answer_question(db, configured_owner_id(), body.question)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/profile/retrieval-debug", response_model=RetrievalDebugResponse)
+async def debug_profile_retrieval(
+    body: RetrievalDebugRequest,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+):
+    _validate_api_key(x_api_key)
+    async with get_db() as db:
+        try:
+            return await debug_retrieval(
+                db, configured_owner_id(), body.question, limit=body.limit
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/profile/retrieval-eval", response_model=RetrievalEvalResponse)
+async def evaluate_profile_retrieval(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+):
+    _validate_api_key(x_api_key)
+    async with get_db() as db:
+        try:
+            return await run_retrieval_eval(db, configured_owner_id())
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc

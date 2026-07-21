@@ -74,6 +74,31 @@ class RetrievalResult:
     candidates: list[EvidenceCandidate]
 
 
+@dataclass(frozen=True)
+class RetrievalDebugCandidate:
+    rank: int
+    chunk_id: str
+    source_type: str
+    source_id: str
+    title: str
+    quote: str
+    text: str
+    metadata: dict[str, Any]
+    vector_score: float
+    lexical_overlap: float
+    final_relevance: float
+    selected: bool
+
+
+@dataclass(frozen=True)
+class RetrievalDebugResult:
+    owner_name: str
+    snapshot_version: int
+    query_terms: list[str]
+    expanded_terms: list[str]
+    candidates: list[RetrievalDebugCandidate]
+
+
 class KnowledgeBackend(Protocol):
     name: str
     version: str
@@ -88,13 +113,21 @@ class KnowledgeBackend(Protocol):
         self, db: AsyncSession, owner_id: str, question: str, *, limit: int = 3
     ) -> RetrievalResult: ...
 
+    async def retrieve_debug(
+        self, db: AsyncSession, owner_id: str, question: str, *, limit: int = 3
+    ) -> RetrievalDebugResult: ...
+
 
 def tokens(value: str) -> list[str]:
     return [match.group(0).lower() for match in TOKEN_RE.finditer(value)]
 
 
+def query_terms(value: str) -> set[str]:
+    return {token for token in tokens(value) if token not in QUESTION_STOP_WORDS and len(token) > 1}
+
+
 def meaningful_tokens(value: str) -> set[str]:
-    base = {token for token in tokens(value) if token not in QUESTION_STOP_WORDS and len(token) > 1}
+    base = query_terms(value)
     expanded = set(base)
     for token in base:
         expanded.update(QUERY_ALIASES.get(token, set()))
@@ -125,6 +158,8 @@ class HashEmbeddingProvider:
 
     name = "hash"
     dimension = EMBEDDING_DIMENSION
+    fallback_used = False
+    last_error: str | None = None
 
     async def embed(self, value: str) -> list[float]:
         return embed_text(value)
@@ -136,6 +171,10 @@ class OpenAIEmbeddingProvider:
     name = "openai"
     dimension = EMBEDDING_DIMENSION
 
+    def __init__(self) -> None:
+        self.fallback_used = False
+        self.last_error: str | None = None
+
     async def embed(self, value: str) -> list[float]:
         from openai import AsyncOpenAI
 
@@ -146,7 +185,9 @@ class OpenAIEmbeddingProvider:
                 dimensions=self.dimension,
             )
             return [round(float(component), 8) for component in response.data[0].embedding]
-        except Exception:
+        except Exception as exc:
+            self.fallback_used = True
+            self.last_error = str(exc)[:500]
             return await HashEmbeddingProvider().embed(value)
 
 
@@ -290,10 +331,11 @@ def _vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{value:.8f}" for value in vector) + "]"
 
 
-def _relevance(question: str, chunk_text: str, vector_score: float) -> float:
-    question_terms = meaningful_tokens(question)
-    overlap = len(question_terms & meaningful_tokens(chunk_text)) / max(1, len(question_terms))
-    return round((0.7 * overlap) + (0.3 * max(0.0, vector_score)), 6)
+def _score_components(question: str, chunk_text: str, vector_score: float) -> tuple[float, float]:
+    expanded_terms = meaningful_tokens(question)
+    overlap = len(expanded_terms & meaningful_tokens(chunk_text)) / max(1, len(expanded_terms))
+    relevance = round((0.7 * overlap) + (0.3 * max(0.0, vector_score)), 6)
+    return round(overlap, 6), relevance
 
 
 class PostgresPgvectorKnowledgeBackend:
@@ -307,6 +349,25 @@ class PostgresPgvectorKnowledgeBackend:
     @property
     def version(self) -> str:
         return f"profile-{self.embedding_provider.name}-{self.embedding_provider.dimension}-v3"
+
+    @property
+    def requested_embedding_provider(self) -> str:
+        return settings.embedding_provider
+
+    @property
+    def actual_embedding_provider(self) -> str:
+        return self.embedding_provider.name
+
+    @property
+    def embedding_fallback_used(self) -> bool:
+        return (
+            self.requested_embedding_provider != self.actual_embedding_provider
+            or bool(getattr(self.embedding_provider, "fallback_used", False))
+        )
+
+    @property
+    def last_embedding_error(self) -> str | None:
+        return getattr(self.embedding_provider, "last_error", None)
 
     async def _state(self, db: AsyncSession, owner_id: str) -> ProfileIndexState | None:
         result = await db.execute(select(ProfileIndexState).where(ProfileIndexState.owner_id == owner_id))
@@ -330,6 +391,19 @@ class PostgresPgvectorKnowledgeBackend:
                     or state.indexed_snapshot_version != active.version
                     or state.backend_version != self.version
                 )
+            ),
+            requested_embedding_provider=(
+                state.requested_embedding_provider if state else self.requested_embedding_provider
+            ),
+            actual_embedding_provider=(
+                state.actual_embedding_provider if state else self.actual_embedding_provider
+            ),
+            embedding_model=state.embedding_model if state else settings.embedding_model,
+            embedding_fallback_used=(
+                state.embedding_fallback_used if state else self.embedding_fallback_used
+            ),
+            last_embedding_error=(
+                state.last_embedding_error if state else self.last_embedding_error
             ),
         )
 
@@ -373,10 +447,20 @@ class PostgresPgvectorKnowledgeBackend:
             db.add(ProfileIndexState(
                 owner_id=owner_id, indexed_snapshot_version=snapshot.version,
                 backend_version=self.version, chunk_count=len(stored_chunks), indexed_at=now,
+                requested_embedding_provider=self.requested_embedding_provider,
+                actual_embedding_provider=self.actual_embedding_provider,
+                embedding_model=settings.embedding_model,
+                embedding_fallback_used=self.embedding_fallback_used,
+                last_embedding_error=self.last_embedding_error,
             ))
         else:
             state.indexed_snapshot_version = snapshot.version
             state.backend_version = self.version
+            state.requested_embedding_provider = self.requested_embedding_provider
+            state.actual_embedding_provider = self.actual_embedding_provider
+            state.embedding_model = settings.embedding_model
+            state.embedding_fallback_used = self.embedding_fallback_used
+            state.last_embedding_error = self.last_embedding_error
             state.chunk_count = len(stored_chunks)
             state.indexed_at = now
 
@@ -418,20 +502,84 @@ class PostgresPgvectorKnowledgeBackend:
         else:
             rows = await self._sqlite_rows(db, owner_id, state.indexed_snapshot_version, query_embedding)
 
-        candidates = [
-            EvidenceCandidate(
-                chunk_id=row["id"], source_type=row["source_type"], source_id=row["source_id"],
-                title=row["title"], quote=row["quote"], text=row["text"],
-                metadata=row["chunk_metadata"] or {},
-                relevance=_relevance(question, row["text"], float(row["vector_score"] or 0.0)),
+        candidates = []
+        for row in rows:
+            _, relevance = _score_components(question, row["text"], float(row["vector_score"] or 0.0))
+            candidates.append(
+                EvidenceCandidate(
+                    chunk_id=row["id"], source_type=row["source_type"], source_id=row["source_id"],
+                    title=row["title"], quote=row["quote"], text=row["text"],
+                    metadata=row["chunk_metadata"] or {},
+                    relevance=relevance,
+                )
             )
-            for row in rows
-        ]
         candidates.sort(key=lambda candidate: (candidate.relevance, candidate.title), reverse=True)
         return RetrievalResult(
             owner_name=_clean(indexed_snapshot.snapshot.get("owner_name")),
             snapshot_version=state.indexed_snapshot_version,
             candidates=candidates[:limit],
+        )
+
+    async def retrieve_debug(
+        self, db: AsyncSession, owner_id: str, question: str, *, limit: int = 3
+    ) -> RetrievalDebugResult:
+        state = await self._state(db, owner_id)
+        if state is None:
+            raise ValueError("Index the published profile before debugging retrieval.")
+
+        snapshot_result = await db.execute(
+            select(PublishedProfileSnapshot).where(
+                PublishedProfileSnapshot.owner_id == owner_id,
+                PublishedProfileSnapshot.version == state.indexed_snapshot_version,
+            )
+        )
+        indexed_snapshot = snapshot_result.scalar_one_or_none()
+        if indexed_snapshot is None:
+            raise ValueError("The indexed published profile snapshot is unavailable.")
+
+        query_embedding = await self.embedding_provider.embed(question)
+        if db.bind and db.bind.dialect.name == "postgresql":
+            rows = await self._postgres_rows(
+                db, owner_id, state.indexed_snapshot_version, query_embedding, max(limit * 4, limit)
+            )
+        else:
+            rows = await self._sqlite_rows(db, owner_id, state.indexed_snapshot_version, query_embedding)
+
+        scored = []
+        for row in rows:
+            vector_score = round(float(row["vector_score"] or 0.0), 6)
+            lexical_overlap, final_relevance = _score_components(question, row["text"], vector_score)
+            scored.append({
+                **row,
+                "vector_score": vector_score,
+                "lexical_overlap": lexical_overlap,
+                "final_relevance": final_relevance,
+            })
+        scored.sort(key=lambda row: (row["final_relevance"], row["title"]), reverse=True)
+
+        candidates = [
+            RetrievalDebugCandidate(
+                rank=index,
+                chunk_id=row["id"],
+                source_type=row["source_type"],
+                source_id=row["source_id"],
+                title=row["title"],
+                quote=row["quote"],
+                text=row["text"],
+                metadata=row["chunk_metadata"] or {},
+                vector_score=row["vector_score"],
+                lexical_overlap=row["lexical_overlap"],
+                final_relevance=row["final_relevance"],
+                selected=index <= limit and row["final_relevance"] >= settings.profile_partial_threshold,
+            )
+            for index, row in enumerate(scored, start=1)
+        ]
+        return RetrievalDebugResult(
+            owner_name=_clean(indexed_snapshot.snapshot.get("owner_name")),
+            snapshot_version=state.indexed_snapshot_version,
+            query_terms=sorted(query_terms(question)),
+            expanded_terms=sorted(meaningful_tokens(question)),
+            candidates=candidates,
         )
 
     async def _postgres_rows(

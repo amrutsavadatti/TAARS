@@ -1,0 +1,26 @@
+[
+  {
+    "id": "backend_experience",
+    "question": "What backend experience does Amrut have?",
+    "expected_status": "SUPPORTED",
+    "expected_source_types": ["experience", "project", "skill"]
+  },
+  {
+    "id": "projects",
+    "question": "What projects has Amrut built?",
+    "expected_status": "SUPPORTED",
+    "expected_source_types": ["project"]
+  },
+  {
+    "id": "education",
+    "question": "Where did Amrut study?",
+    "expected_status": "SUPPORTED",
+    "expected_source_types": ["education"]
+  },
+  {
+    "id": "off_topic_recipe",
+    "question": "Can you write a pancake recipe for twelve people?",
+    "expected_status": "UNANSWERABLE",
+    "expected_source_types": []
+  }
+]

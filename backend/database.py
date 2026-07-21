@@ -61,11 +61,26 @@ _MESSAGE_PROVENANCE_COLUMNS = {
     "profile_snapshot_version": "INTEGER",
     "knowledge_backend": "VARCHAR",
     "knowledge_backend_version": "VARCHAR",
+    "answer_metadata": "JSON",
 }
-_PROFILE_INDEX_STATE_COLUMNS = {"backend_version": "VARCHAR"}
+_PROFILE_INDEX_STATE_COLUMNS = {
+    "backend_version": "VARCHAR",
+    "requested_embedding_provider": "VARCHAR",
+    "actual_embedding_provider": "VARCHAR",
+    "embedding_model": "VARCHAR",
+    "embedding_fallback_used": "BOOLEAN NOT NULL DEFAULT FALSE",
+    "last_embedding_error": "TEXT",
+}
 _PUBLISHED_SNAPSHOT_COLUMNS = {
     "publication_status": "VARCHAR",
     "activated_at": "TIMESTAMP WITH TIME ZONE",
+}
+_CONTENT_GAP_COLUMNS = {
+    "inferred_topic": "VARCHAR",
+    "linked_source_type": "VARCHAR",
+    "linked_source_id": "VARCHAR",
+    "workflow_status": "VARCHAR NOT NULL DEFAULT 'open'",
+    "owner_notes": "TEXT",
 }
 
 
@@ -145,6 +160,17 @@ def _add_missing_snapshot_columns(sync_conn) -> None:
     )
 
 
+def _add_missing_content_gap_columns(sync_conn) -> None:
+    inspector = inspect(sync_conn)
+    if "content_gaps" not in inspector.get_table_names():
+        return
+    existing_columns = {column["name"] for column in inspector.get_columns("content_gaps")}
+    for column, column_type in _CONTENT_GAP_COLUMNS.items():
+        if column in existing_columns:
+            continue
+        sync_conn.execute(text(f"ALTER TABLE content_gaps ADD COLUMN {column} {column_type}"))
+
+
 async def create_tables() -> None:
     """Create all tables if they don't exist. Safe to call on every startup."""
     import backend.models  # noqa: F401 — populates Base.metadata
@@ -155,6 +181,7 @@ async def create_tables() -> None:
         await conn.run_sync(_add_missing_message_columns)
         await conn.run_sync(_add_missing_index_state_columns)
         await conn.run_sync(_add_missing_snapshot_columns)
+        await conn.run_sync(_add_missing_content_gap_columns)
         await conn.run_sync(_ensure_pgvector)
 
 

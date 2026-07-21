@@ -21,17 +21,24 @@ Public API:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import date, datetime, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
+from backend.config import settings
 from backend.database import get_db
-from backend.models import Conversation, Message, MessageEvidence, Visitor
+from backend.models import ContentGap, Conversation, Message, MessageEvidence, Visitor
 from backend.profile_indexing_schemas import AnswerMetadata
 
 logger = logging.getLogger(__name__)
+_QUESTION_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_OFF_TOPIC_TERMS = {
+    "pancake", "recipe", "cook", "cooking", "weather", "capital", "joke", "poem",
+    "story", "song", "movie", "sports", "stock", "crypto",
+}
 
 
 def _new_id() -> str:
@@ -96,6 +103,7 @@ async def log_turn(
                 knowledge_backend_version=(
                     answer_metadata.knowledge_backend_version if answer_metadata else None
                 ),
+                answer_metadata=answer_metadata.model_dump() if answer_metadata else None,
                 created_at=now,
             ))
             if answer_metadata:
@@ -107,6 +115,7 @@ async def log_turn(
                     )
                     for position, evidence in enumerate(answer_metadata.evidence)
                 ])
+                await _record_content_gap(db, owner_id, question, answer_metadata, now)
 
             # ── 4. Increment message count ────────────────────────────
             await db.execute(
@@ -131,6 +140,91 @@ async def log_turn(
 
     except Exception as e:
         logger.error("conversation_store.log_turn failed: %s", e)
+
+
+def _normalized_question(question: str) -> str:
+    return " ".join(_QUESTION_TOKEN_RE.findall(question.lower()))[:500]
+
+
+def _is_probably_off_topic(question: str) -> bool:
+    tokens = set(_QUESTION_TOKEN_RE.findall(question.lower()))
+    return bool(tokens & _OFF_TOPIC_TERMS)
+
+
+def _inferred_topic(question: str, answer_metadata: AnswerMetadata) -> str:
+    if answer_metadata.evidence:
+        primary = answer_metadata.evidence[0]
+        return f"{primary.source_type}: {primary.title}"
+    tokens = [
+        token for token in _QUESTION_TOKEN_RE.findall(question.lower())
+        if token not in {"does", "have", "what", "when", "where", "who", "the", "and", "for"}
+    ]
+    return " ".join(tokens[:6]) or "unsupported question"
+
+
+def _gap_question(question: str, answer_metadata: AnswerMetadata) -> str | None:
+    if answer_metadata.unsupported_questions:
+        supported_gap_questions = [
+            item.strip(" ,.;\n\t")
+            for item in answer_metadata.unsupported_questions
+            if item.strip(" ,.;\n\t") and not _is_probably_off_topic(item)
+        ]
+        if not supported_gap_questions:
+            return None
+        return "; ".join(supported_gap_questions)
+    if answer_metadata.status == "UNANSWERABLE" and _is_probably_off_topic(question):
+        return None
+    return question
+
+
+async def _record_content_gap(
+    db,
+    owner_id: str,
+    question: str,
+    answer_metadata: AnswerMetadata,
+    seen_at: datetime,
+) -> None:
+    if not settings.enable_content_gap_detection:
+        return
+    if answer_metadata.status not in {"PARTIAL", "UNANSWERABLE"}:
+        return
+
+    gap_question = _gap_question(question, answer_metadata)
+    if not gap_question:
+        return
+
+    normalized = _normalized_question(gap_question)
+    if not normalized:
+        return
+
+    primary_evidence = answer_metadata.evidence[0] if answer_metadata.evidence else None
+    result = await db.execute(
+        select(ContentGap).where(
+            ContentGap.owner_id == owner_id,
+            ContentGap.normalized_question == normalized,
+        )
+    )
+    gap = result.scalar_one_or_none()
+    if gap:
+        gap.occurrence_count += 1
+        gap.last_seen_at = seen_at
+        if gap.answer_status != "PARTIAL" and answer_metadata.status == "PARTIAL":
+            gap.answer_status = "PARTIAL"
+        return
+
+    db.add(ContentGap(
+        id=_new_id(),
+        owner_id=owner_id,
+        normalized_question=normalized,
+        sample_question=gap_question,
+        answer_status=answer_metadata.status,
+        inferred_topic=_inferred_topic(gap_question, answer_metadata),
+        linked_source_type=primary_evidence.source_type if primary_evidence else None,
+        linked_source_id=primary_evidence.source_id if primary_evidence else None,
+        occurrence_count=1,
+        first_seen_at=seen_at,
+        last_seen_at=seen_at,
+    ))
 
 
 async def attach_email(

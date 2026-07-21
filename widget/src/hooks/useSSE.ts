@@ -43,6 +43,7 @@ export interface AnswerMetadata {
   snapshot_version: number;
   knowledge_backend: string;
   knowledge_backend_version: string;
+  unsupported_questions: string[];
 }
 
 interface UseSSEOptions {

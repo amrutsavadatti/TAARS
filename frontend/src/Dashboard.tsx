@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, FileUp, GripVertical, LoaderCircle, Trash2 } from "lucide-react";
+import { AlertTriangle, BarChart3, ChevronDown, ChevronUp, FileSearch, FileUp, GripVertical, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 
 export interface DashboardConfig {
   apiKey: string;
@@ -7,8 +7,12 @@ export interface DashboardConfig {
 }
 
 type NumberField = number | "";
-type ViewName = "home" | "profile" | "preview" | "indexing" | "account";
+type ViewName = "home" | "profile" | "preview" | "conversations" | "indexing" | "debug" | "account";
 type SectionName = "experiences" | "projects" | "skills" | "education" | "certifications" | "achievements" | "personal_topics";
+type ConversationFilter =
+  | { kind: "all"; label: string }
+  | { kind: "weak"; label: string }
+  | { kind: "source"; sourceId: string; label: string };
 
 interface Experience {
   id?: string;
@@ -150,6 +154,11 @@ interface IndexStatus {
   indexed_at: string | null;
   chunk_count: number;
   is_stale: boolean;
+  requested_embedding_provider: string | null;
+  actual_embedding_provider: string | null;
+  embedding_model: string | null;
+  embedding_fallback_used: boolean;
+  last_embedding_error: string | null;
 }
 
 interface IndexChunk {
@@ -177,6 +186,154 @@ interface AskResponse {
   status: "SUPPORTED" | "PARTIAL" | "UNANSWERABLE";
   knowledge_backend: string;
   knowledge_backend_version: string;
+  unsupported_questions: string[];
+}
+
+interface RetrievalDebugCandidate {
+  rank: number;
+  chunk_id: string;
+  source_type: string;
+  source_id: string;
+  title: string;
+  quote: string;
+  vector_score: number;
+  lexical_overlap: number;
+  final_relevance: number;
+  selected: boolean;
+  metadata: Record<string, unknown>;
+}
+
+interface RetrievalDebugSubquestion {
+  text: string;
+  allowed: boolean;
+  domain: string;
+  reason: string;
+}
+
+interface RetrievalDebugResponse {
+  question: string;
+  answer_status: AskResponse["status"];
+  snapshot_version: number;
+  knowledge_backend: string;
+  knowledge_backend_version: string;
+  planned_subquestions: RetrievalDebugSubquestion[];
+  unsupported_questions: string[];
+  query_terms: string[];
+  expanded_terms: string[];
+  selected_evidence: AskEvidence[];
+  candidates: RetrievalDebugCandidate[];
+}
+
+interface RetrievalEvalCase {
+  id: string;
+  question: string;
+  expected_status: AskResponse["status"];
+  actual_status: AskResponse["status"];
+  expected_source_types: string[];
+  selected_source_types: string[];
+  top_candidate_title: string | null;
+  top_candidate_source_type: string | null;
+  top_candidate_relevance: number | null;
+  selected_evidence: AskEvidence[];
+  passed: boolean;
+}
+
+interface RetrievalEvalResponse {
+  total: number;
+  passed: number;
+  failed: number;
+  pass_rate: number;
+  failed_case_ids: string[];
+  cases: RetrievalEvalCase[];
+}
+
+interface EvidenceSourceTypeMetric {
+  source_type: string;
+  usage_count: number;
+}
+
+interface ProfileTopicMetric {
+  source_type: string;
+  source_id: string;
+  title: string;
+  usage_count: number;
+}
+
+interface AnalyticsSummary {
+  total_conversations: number;
+  total_questions: number;
+  answer_status_counts: Record<AskResponse["status"], number>;
+  weak_answer_count: number;
+  weak_conversation_count: number;
+  high_friction_conversation_count: number;
+  weak_answer_rate: number;
+  answer_quality_score: number;
+  content_gap_count: number;
+  open_content_gap_count: number;
+  top_evidence_source_types: EvidenceSourceTypeMetric[];
+  top_profile_topics: ProfileTopicMetric[];
+}
+
+interface ContentGap {
+  id: string;
+  sample_question: string;
+  answer_status: AskResponse["status"];
+  inferred_topic: string;
+  linked_source_type: string | null;
+  linked_source_id: string | null;
+  workflow_status: "open" | "resolved" | "ignored";
+  owner_notes: string | null;
+  occurrence_count: number;
+  first_seen_at: string;
+  last_seen_at: string;
+}
+
+interface ContentGapList {
+  total: number;
+  gaps: ContentGap[];
+}
+
+interface ConversationSummary {
+  id: string;
+  session_id: string;
+  date: string;
+  started_at: string;
+  ended_at: string | null;
+  message_count: number;
+  latest_question: string | null;
+  latest_answer: string | null;
+  answer_status_counts: Record<AskResponse["status"], number>;
+  evidence_source_ids: string[];
+  evidence_titles: string[];
+}
+
+interface ConversationList {
+  total: number;
+  conversations: ConversationSummary[];
+}
+
+interface ConversationEvidence {
+  source_type: string;
+  source_id: string;
+  title: string;
+  quote: string;
+}
+
+interface ConversationMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  answer_status: AskResponse["status"] | null;
+  profile_snapshot_version: number | null;
+  knowledge_backend: string | null;
+  knowledge_backend_version: string | null;
+  unsupported_questions: string[];
+  created_at: string;
+  evidence: ConversationEvidence[];
+}
+
+interface ConversationDetail extends ConversationSummary {
+  messages: ConversationMessage[];
 }
 
 interface ApiIssue {
@@ -636,8 +793,32 @@ function hydrateDraft(draft: ProfileDraft): ProfileDraft {
 
 function initialView(): ViewName {
   const hash = window.location.hash.replace("#", "");
-  if (hash === "profile" || hash === "preview" || hash === "indexing" || hash === "account") return hash;
+  if (hash === "profile" || hash === "preview" || hash === "conversations" || hash === "indexing" || hash === "debug" || hash === "account") return hash;
   return "home";
+}
+
+function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+function sourceTypeLabel(value: string): string {
+  return value.replace(/_/g, " ");
+}
+
+function sectionTitle(section: SectionName): string {
+  return {
+    experiences: "Experience",
+    projects: "Projects",
+    skills: "Skills",
+    education: "Education",
+    certifications: "Certifications",
+    achievements: "Achievements",
+    personal_topics: "Personal topics",
+  }[section];
+}
+
+function scoreLabel(value: number): string {
+  return value.toFixed(3);
 }
 
 export function Dashboard({ config }: { config: DashboardConfig }) {
@@ -670,6 +851,23 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
   const [question, setQuestion] = useState("What backend experience does this profile show?");
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<AskResponse | null>(null);
+  const [debugQuestion, setDebugQuestion] = useState("What backend experience does this profile show?");
+  const [debugLimit, setDebugLimit] = useState(5);
+  const [debuggingRetrieval, setDebuggingRetrieval] = useState(false);
+  const [retrievalDebug, setRetrievalDebug] = useState<RetrievalDebugResponse | null>(null);
+  const [runningRetrievalEval, setRunningRetrievalEval] = useState(false);
+  const [retrievalEval, setRetrievalEval] = useState<RetrievalEvalResponse | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [contentGaps, setContentGaps] = useState<ContentGap[]>([]);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState("");
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [conversationDetail, setConversationDetail] = useState<ConversationDetail | null>(null);
+  const [conversationFilter, setConversationFilter] = useState<ConversationFilter>({ kind: "all", label: "All conversations" });
+  const [profileFocusHint, setProfileFocusHint] = useState<{ section: SectionName; question: string } | null>(null);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [conversationsError, setConversationsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -730,6 +928,77 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
     setPublished(active);
     setIndexStatus(currentIndex);
     setVersions(history ?? []);
+  }
+
+  async function refreshAnalytics() {
+    setAnalyticsLoading(true);
+    setAnalyticsError("");
+    try {
+      const [summary, gaps] = await Promise.all([
+        optionalApi<AnalyticsSummary>("/api/v1/analytics/summary"),
+        optionalApi<ContentGapList>("/api/v1/content-gaps"),
+      ]);
+      setAnalytics(summary);
+      setContentGaps(gaps?.gaps ?? []);
+    } catch {
+      setAnalyticsError("Analytics could not be loaded.");
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }
+
+  async function selectConversation(conversationId: string) {
+    setSelectedConversationId(conversationId);
+    setConversationsError("");
+    try {
+      setConversationDetail((await api(`/api/v1/conversations/${conversationId}`)) as ConversationDetail);
+    } catch {
+      setConversationDetail(null);
+      setConversationsError("Conversation could not be loaded.");
+    }
+  }
+
+  async function refreshConversations() {
+    setConversationsLoading(true);
+    setConversationsError("");
+    try {
+      const response = (await api("/api/v1/conversations")) as ConversationList;
+      setConversations(response.conversations);
+      const nextSelected = selectedConversationId && response.conversations.some((item) => item.id === selectedConversationId)
+        ? selectedConversationId
+        : response.conversations[0]?.id ?? null;
+      if (nextSelected) {
+        await selectConversation(nextSelected);
+      } else {
+        setSelectedConversationId(null);
+        setConversationDetail(null);
+      }
+    } catch {
+      setConversationsError("Conversations could not be loaded.");
+    } finally {
+      setConversationsLoading(false);
+    }
+  }
+
+  function openConversationDrilldown(filter: ConversationFilter) {
+    setConversationFilter(filter);
+    navigate("conversations");
+    if (!conversations.length) void refreshConversations();
+  }
+
+  function focusProfileFromGap(gap: ContentGap) {
+    const section = likelySectionFromGap(gap);
+    setProfileFocusHint({ section, question: gap.sample_question });
+    navigate("profile");
+  }
+
+  async function updateContentGap(gapId: string, patch: Partial<Pick<ContentGap, "workflow_status" | "owner_notes">>) {
+    const updated = (await api(`/api/v1/content-gaps/${gapId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    })) as ContentGap;
+    setContentGaps((current) => current.map((gap) => gap.id === updated.id ? updated : gap));
+    await refreshAnalytics();
   }
 
   async function indexPublishedProfile() {
@@ -795,6 +1064,36 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
     }
   }
 
+  async function runRetrievalDebug() {
+    if (!debugQuestion.trim()) return;
+    setDebuggingRetrieval(true);
+    setStatus("");
+    try {
+      setRetrievalDebug((await api("/api/v1/profile/retrieval-debug", {
+        method: "POST",
+        body: JSON.stringify({ question: debugQuestion, limit: debugLimit }),
+      })) as RetrievalDebugResponse);
+    } catch (err) {
+      const maybeError = err as { body?: { detail?: string } };
+      setStatus(maybeError.body?.detail || "Retrieval debug failed.");
+    } finally {
+      setDebuggingRetrieval(false);
+    }
+  }
+
+  async function runRetrievalEval() {
+    setRunningRetrievalEval(true);
+    setStatus("");
+    try {
+      setRetrievalEval((await api("/api/v1/profile/retrieval-eval", { method: "POST" })) as RetrievalEvalResponse);
+    } catch (err) {
+      const maybeError = err as { body?: { detail?: string } };
+      setStatus(maybeError.body?.detail || "Retrieval eval failed.");
+    } finally {
+      setRunningRetrievalEval(false);
+    }
+  }
+
   async function importResume(file: File) {
     setImportingResume(true);
     setResumeImport(null);
@@ -838,6 +1137,8 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
 
   useEffect(() => {
     void loadProfile();
+    void refreshAnalytics();
+    void refreshConversations();
     const onHashChange = () => setActiveView(initialView());
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -949,8 +1250,9 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
           <NavButton active={activeView === "home"} onClick={() => navigate("home")}>Home</NavButton>
           <NavButton active={activeView === "profile"} onClick={() => navigate("profile")}>Profile builder</NavButton>
           <NavButton active={activeView === "preview"} onClick={() => navigate("preview")}>Published profile</NavButton>
-          <a aria-disabled="true">Conversations</a>
+          <NavButton active={activeView === "conversations"} onClick={() => navigate("conversations")}>Conversations</NavButton>
           <NavButton active={activeView === "indexing"} onClick={() => navigate("indexing")}>Indexing</NavButton>
+          <NavButton active={activeView === "debug"} onClick={() => navigate("debug")}>Retrieval debug</NavButton>
           <NavButton active={activeView === "account"} onClick={() => navigate("account")}>Account</NavButton>
         </nav>
       </aside>
@@ -965,6 +1267,14 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
             indexStatus={indexStatus}
             completion={completion}
             missingItems={missingItems}
+            analytics={analytics}
+            contentGaps={contentGaps}
+            analyticsLoading={analyticsLoading}
+            analyticsError={analyticsError}
+            refreshAnalytics={refreshAnalytics}
+            openConversationDrilldown={openConversationDrilldown}
+            updateContentGap={updateContentGap}
+            focusProfileFromGap={focusProfileFromGap}
             navigate={navigate}
           />
         )}
@@ -981,6 +1291,8 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
             saveDraft={saveDraft}
             publishProfile={publishProfile}
             setProfile={setProfile}
+            focusHint={profileFocusHint}
+            clearFocusHint={() => setProfileFocusHint(null)}
             addItem={addItem}
             removeItem={removeItem}
             reorder={reorder}
@@ -995,6 +1307,20 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
             activatingVersion={activatingVersion}
             activateProfileVersion={activateProfileVersion}
             navigate={navigate}
+          />
+        )}
+
+        {activeView === "conversations" && (
+          <ConversationsView
+            conversations={conversations}
+            selectedConversationId={selectedConversationId}
+            conversationDetail={conversationDetail}
+            loading={conversationsLoading}
+            error={conversationsError}
+            filter={conversationFilter}
+            refreshConversations={refreshConversations}
+            clearFilter={() => setConversationFilter({ kind: "all", label: "All conversations" })}
+            selectConversation={selectConversation}
           />
         )}
 
@@ -1013,6 +1339,21 @@ export function Dashboard({ config }: { config: DashboardConfig }) {
           />
         )}
 
+        {activeView === "debug" && (
+          <RetrievalDebugView
+            question={debugQuestion}
+            limit={debugLimit}
+            debugging={debuggingRetrieval}
+            result={retrievalDebug}
+            runningEval={runningRetrievalEval}
+            evalResult={retrievalEval}
+            setQuestion={setDebugQuestion}
+            setLimit={setDebugLimit}
+            runRetrievalDebug={runRetrievalDebug}
+            runRetrievalEval={runRetrievalEval}
+          />
+        )}
+
         {activeView === "account" && (
           <AccountView account={account} setAccount={setAccount} />
         )}
@@ -1027,6 +1368,14 @@ function HomeView({
   indexStatus,
   completion,
   missingItems,
+  analytics,
+  contentGaps,
+  analyticsLoading,
+  analyticsError,
+  refreshAnalytics,
+  openConversationDrilldown,
+  updateContentGap,
+  focusProfileFromGap,
   navigate,
 }: {
   profile: ProfileDraft;
@@ -1034,6 +1383,14 @@ function HomeView({
   indexStatus: IndexStatus | null;
   completion: number;
   missingItems: string[];
+  analytics: AnalyticsSummary | null;
+  contentGaps: ContentGap[];
+  analyticsLoading: boolean;
+  analyticsError: string;
+  refreshAnalytics: () => Promise<void>;
+  openConversationDrilldown: (filter: ConversationFilter) => void;
+  updateContentGap: (gapId: string, patch: Partial<Pick<ContentGap, "workflow_status" | "owner_notes">>) => Promise<void>;
+  focusProfileFromGap: (gap: ContentGap) => void;
   navigate: (view: ViewName) => void;
 }) {
   const totalRecords = sectionCount(profile);
@@ -1049,10 +1406,14 @@ function HomeView({
         <div>
           <p className="eyebrow">Overview</p>
           <h1>Analytics dashboard</h1>
-          <p className="muted">Quick view of profile readiness, publication status, and placeholder product metrics.</p>
+          <p className="muted">Profile readiness, answer quality, topic interest, and content gaps from visitor conversations.</p>
         </div>
         <div className="header-actions">
           <button type="button" onClick={() => navigate("profile")}>Edit profile</button>
+          <button className="icon-label-button" type="button" onClick={() => void refreshAnalytics()} disabled={analyticsLoading}>
+            <RefreshCw aria-hidden="true" />
+            {analyticsLoading ? "Refreshing" : "Refresh"}
+          </button>
           <button className="primary" type="button" onClick={() => navigate("preview")}>View published profile</button>
         </div>
       </header>
@@ -1060,13 +1421,25 @@ function HomeView({
       <section className="metric-grid">
         <MetricCard label="Profile completeness" value={`${completion}%`} detail={`${missingItems.length} gaps remaining`} />
         <MetricCard label="Published profile" value={published ? `v${published.version}` : "Not published"} detail={published ? new Date(published.published_at).toLocaleString() : "Publish after required fields are complete"} />
-        <MetricCard label="Canonical records" value={String(totalRecords)} detail="Draft profile sections" />
-        <MetricCard label="Indexing status" value={indexingLabel} detail={indexStatus?.candidate_version || indexStatus?.indexed_version ? indexingDetail : "Create and activate a candidate next"} />
+        <MetricCard label="Questions" value={analytics ? String(analytics.total_questions) : "—"} detail={analytics ? `${analytics.total_conversations} conversations` : "No analytics yet"} onClick={() => openConversationDrilldown({ kind: "all", label: "All conversations" })} />
+        <MetricCard label="Weak answer rate" value={analytics ? formatPercent(analytics.weak_answer_rate) : "—"} detail={analytics ? `${analytics.weak_answer_count} weak answers` : "Needs stored chats"} onClick={() => openConversationDrilldown({ kind: "weak", label: "Weak answers" })} disabled={!analytics?.weak_answer_count} />
+        <MetricCard label="Quality score" value={analytics ? formatPercent(analytics.answer_quality_score) : "—"} detail={analytics ? `${analytics.weak_conversation_count} weak conversations` : "Needs stored chats"} onClick={() => openConversationDrilldown({ kind: "weak", label: "Weak conversations" })} disabled={!analytics?.weak_conversation_count} />
       </section>
 
       <section className="grid two">
         <article className="card">
           <h2>Profile readiness</h2>
+          <dl className="detail-list compact-list">
+            <div>
+              <dt>Canonical records</dt>
+              <dd>{totalRecords}</dd>
+            </div>
+            <div>
+              <dt>Indexing status</dt>
+              <dd>{indexingLabel}</dd>
+            </div>
+          </dl>
+          <p className="muted">{indexStatus?.candidate_version || indexStatus?.indexed_version ? indexingDetail : "Create and activate a candidate next"}</p>
           {missingItems.length ? (
             <ul className="check-list">
               {missingItems.map((item) => <li key={item}>{item}</li>)}
@@ -1077,15 +1450,193 @@ function HomeView({
         </article>
 
         <article className="card">
-          <h2>Conversation analytics</h2>
-          <div className="placeholder-grid">
-            <MetricCard label="Visitors" value="—" detail="Backend metric pending" />
-            <MetricCard label="Questions" value="—" detail="Backend metric pending" />
-            <MetricCard label="Low-confidence answers" value="—" detail="Will use evidence checks" />
+          <div className="panel-heading">
+            <div>
+              <h2>Answer quality</h2>
+              <p className="muted">Status mix from stored assistant answers.</p>
+            </div>
+            <BarChart3 aria-hidden="true" />
           </div>
+          {analyticsError && <p className="field-error">{analyticsError}</p>}
+          {analytics ? (
+            <>
+              <div className="status-meter" aria-label="Answer status distribution">
+                <span className="supported" style={{ width: `${statusPercent(analytics, "SUPPORTED")}%` }} />
+                <span className="partial" style={{ width: `${statusPercent(analytics, "PARTIAL")}%` }} />
+                <span className="unanswerable" style={{ width: `${statusPercent(analytics, "UNANSWERABLE")}%` }} />
+              </div>
+              <dl className="detail-list compact-list">
+                <div>
+                  <dt>Supported</dt>
+                  <dd>{analytics.answer_status_counts.SUPPORTED}</dd>
+                </div>
+                <div>
+                  <dt>Partial</dt>
+                  <dd>{analytics.answer_status_counts.PARTIAL}</dd>
+                </div>
+                <div>
+                  <dt>Unanswerable</dt>
+                  <dd>{analytics.answer_status_counts.UNANSWERABLE}</dd>
+                </div>
+                <div>
+                  <dt>High-friction sessions</dt>
+                  <dd>{analytics.high_friction_conversation_count}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <EmptyState title="No answer data yet" detail="Ask a few visitor questions after indexing a profile." />
+          )}
         </article>
       </section>
+
+      <section className="grid two">
+        <AnalyticsListCard
+          title="Top evidence types"
+          emptyText="No evidence has been used yet."
+          items={(analytics?.top_evidence_source_types ?? []).map((item) => ({
+            key: item.source_type,
+            title: sourceTypeLabel(item.source_type),
+            meta: `${item.usage_count} uses`,
+          }))}
+        />
+        <AnalyticsListCard
+          title="Top profile topics"
+          emptyText="No supported evidence topics yet."
+          items={(analytics?.top_profile_topics ?? []).map((item) => ({
+            key: `${item.source_type}:${item.source_id}`,
+            title: item.title,
+            meta: `${sourceTypeLabel(item.source_type)} · ${item.usage_count} uses`,
+            onClick: () => openConversationDrilldown({
+              kind: "source",
+              sourceId: item.source_id,
+              label: item.title,
+            }),
+          }))}
+        />
+      </section>
+
+      <section className="card">
+        <div className="panel-heading">
+          <div>
+            <h2>Content gaps</h2>
+            <p className="muted">{analytics ? `${analytics.open_content_gap_count} open of ${analytics.content_gap_count} total` : "Missing profile signals from weak answers."}</p>
+          </div>
+          <AlertTriangle aria-hidden="true" />
+        </div>
+        {analytics?.content_gap_count ? (
+          <button className="icon-label-button" type="button" onClick={() => openConversationDrilldown({ kind: "weak", label: "Weak answers that created gaps" })}>
+            <FileSearch aria-hidden="true" />
+            Review weak transcripts
+          </button>
+        ) : null}
+        {contentGaps.length ? (
+          <div className="gap-list">
+            {contentGaps.slice(0, 5).map((gap) => (
+              <GapWorkflowCard
+                focusProfileFromGap={focusProfileFromGap}
+                gap={gap}
+                key={gap.id}
+                updateContentGap={updateContentGap}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="No content gaps yet" detail="Weak in-scope answers will appear here after visitor conversations." />
+        )}
+      </section>
     </>
+  );
+}
+
+function statusPercent(analytics: AnalyticsSummary, status: AskResponse["status"]): number {
+  if (!analytics.total_questions) return 0;
+  return Math.round((analytics.answer_status_counts[status] / analytics.total_questions) * 100);
+}
+
+function AnalyticsListCard({
+  title,
+  emptyText,
+  items,
+}: {
+  title: string;
+  emptyText: string;
+  items: { key: string; title: string; meta: string; onClick?: () => void }[];
+}) {
+  return (
+    <article className="card">
+      <h2>{title}</h2>
+      {items.length ? (
+        <div className="analytics-list">
+          {items.slice(0, 6).map((item) => (
+            <button className="analytics-row" disabled={!item.onClick} key={item.key} onClick={item.onClick} type="button">
+              <span>{item.title}</span>
+              <strong>{item.meta}</strong>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <EmptyState title={emptyText} detail="Analytics update as conversations are stored." />
+      )}
+    </article>
+  );
+}
+
+function GapWorkflowCard({
+  gap,
+  updateContentGap,
+  focusProfileFromGap,
+}: {
+  gap: ContentGap;
+  updateContentGap: (gapId: string, patch: Partial<Pick<ContentGap, "workflow_status" | "owner_notes">>) => Promise<void>;
+  focusProfileFromGap: (gap: ContentGap) => void;
+}) {
+  const [notes, setNotes] = useState(gap.owner_notes ?? suggestedGapText(gap));
+  const [saving, setSaving] = useState(false);
+  async function save(patch: Partial<Pick<ContentGap, "workflow_status" | "owner_notes">>) {
+    setSaving(true);
+    try {
+      await updateContentGap(gap.id, patch);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <article className="gap-row workflow-gap">
+      <div>
+        <div className="gap-title-row">
+          <h3>{gap.sample_question}</h3>
+          <span className="status-pill">{gap.workflow_status}</span>
+        </div>
+        <p>{gap.inferred_topic}</p>
+        <label className="field compact-field">
+          <span>Suggested profile detail</span>
+          <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
+        </label>
+        <div className="inline-actions">
+          <button type="button" onClick={() => focusProfileFromGap(gap)}>Add profile detail</button>
+          <button type="button" disabled={saving} onClick={() => void save({ owner_notes: notes, workflow_status: "resolved" })}>Resolve</button>
+          <button type="button" disabled={saving} onClick={() => void save({ owner_notes: notes, workflow_status: "ignored" })}>Ignore</button>
+          {gap.workflow_status !== "open" && (
+            <button type="button" disabled={saving} onClick={() => void save({ workflow_status: "open" })}>Reopen</button>
+          )}
+        </div>
+      </div>
+      <div className="gap-meta">
+        <span>{gap.answer_status}</span>
+        <strong>{gap.occurrence_count}x</strong>
+      </div>
+    </article>
+  );
+}
+
+function EmptyState({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="empty-state">
+      <strong>{title}</strong>
+      <span>{detail}</span>
+    </div>
   );
 }
 
@@ -1100,6 +1651,8 @@ function ProfileBuilderView({
   saveDraft,
   publishProfile,
   setProfile,
+  focusHint,
+  clearFocusHint,
   addItem,
   removeItem,
   reorder,
@@ -1115,6 +1668,8 @@ function ProfileBuilderView({
   saveDraft: () => Promise<void>;
   publishProfile: () => Promise<void>;
   setProfile: React.Dispatch<React.SetStateAction<ProfileDraft>>;
+  focusHint: { section: SectionName; question: string } | null;
+  clearFocusHint: () => void;
   addItem: (section: SectionName) => void;
   removeItem: (section: SectionName, index: number) => void;
   reorder: (section: SectionName, fromIndex: number, toIndex: number) => void;
@@ -1158,6 +1713,20 @@ function ProfileBuilderView({
           <button className="primary" onClick={publishProfile} disabled={saving || publishing} type="button">{publishing ? "Publishing…" : "Publish"}</button>
         </div>
       </header>
+
+      {focusHint && (
+        <section className="card focus-hint">
+          <div>
+            <p className="eyebrow">Content gap</p>
+            <h2>{sectionTitle(focusHint.section)}</h2>
+            <p className="muted">{focusHint.question}</p>
+          </div>
+          <div className="inline-actions">
+            <button className="primary" type="button" onClick={() => addItem(focusHint.section)}>Add record</button>
+            <button type="button" onClick={clearFocusHint}>Dismiss</button>
+          </div>
+        </section>
+      )}
 
       <section className="resume-import">
         <div className="resume-import-header">
@@ -1573,6 +2142,341 @@ function PublishedProfileView({
   );
 }
 
+function ConversationsView({
+  conversations,
+  selectedConversationId,
+  conversationDetail,
+  loading,
+  error,
+  filter,
+  refreshConversations,
+  clearFilter,
+  selectConversation,
+}: {
+  conversations: ConversationSummary[];
+  selectedConversationId: string | null;
+  conversationDetail: ConversationDetail | null;
+  loading: boolean;
+  error: string;
+  filter: ConversationFilter;
+  refreshConversations: () => Promise<void>;
+  clearFilter: () => void;
+  selectConversation: (conversationId: string) => Promise<void>;
+}) {
+  const filteredConversations = conversations.filter((conversation) => {
+    if (filter.kind === "all") return true;
+    if (filter.kind === "weak") {
+      return Boolean(conversation.answer_status_counts.PARTIAL || conversation.answer_status_counts.UNANSWERABLE);
+    }
+    return conversation.evidence_source_ids.includes(filter.sourceId);
+  });
+
+  return (
+    <>
+      <header className="dashboard-header">
+        <div>
+          <p className="eyebrow">Conversations</p>
+          <h1>Conversation transcripts</h1>
+          <p className="muted">Inspect stored visitor sessions, answer status, profile evidence, and retrieval provenance.</p>
+        </div>
+        <div className="header-actions">
+          {filter.kind !== "all" && <button type="button" onClick={clearFilter}>Clear filter</button>}
+          <button className="icon-label-button" type="button" onClick={() => void refreshConversations()} disabled={loading}>
+            <RefreshCw aria-hidden="true" />
+            {loading ? "Refreshing" : "Refresh"}
+          </button>
+        </div>
+      </header>
+
+      {error && <div className="banner error">{error}</div>}
+      {filter.kind !== "all" && <div className="banner">Filtered: {filter.label}</div>}
+
+      <section className="conversation-layout">
+        <aside className="card conversation-list-panel">
+          <h2>Recent sessions</h2>
+          {filteredConversations.length ? (
+            <div className="conversation-list">
+              {filteredConversations.map((conversation) => (
+                <button
+                  className={conversation.id === selectedConversationId ? "conversation-row active" : "conversation-row"}
+                  key={conversation.id}
+                  type="button"
+                  onClick={() => void selectConversation(conversation.id)}
+                >
+                  <span>{conversation.latest_question || "No question stored"}</span>
+                  <em>{conversation.session_id} · {conversation.message_count} messages</em>
+                  <strong>{conversationStatusLabel(conversation)}</strong>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No matching conversations" detail="Clear the filter or refresh after more visitor sessions." />
+          )}
+        </aside>
+
+        <section className="card transcript-panel">
+          {conversationDetail ? (
+            <>
+              <div className="panel-heading">
+                <div>
+                  <h2>Session {conversationDetail.session_id}</h2>
+                  <p className="muted">{new Date(conversationDetail.started_at).toLocaleString()} · {conversationDetail.message_count} messages</p>
+                </div>
+                <span className="status-pill">{conversationStatusLabel(conversationDetail)}</span>
+              </div>
+              <div className="transcript-list">
+                {conversationDetail.messages.map((message) => (
+                  <article className={`transcript-message ${message.role}`} key={message.id}>
+                    <div className="message-heading">
+                      <strong>{message.role === "user" ? "Visitor" : "Assistant"}</strong>
+                      <span>{new Date(message.created_at).toLocaleTimeString()}</span>
+                    </div>
+                    <p>{message.content}</p>
+                    {message.role === "assistant" && (
+                      <div className="message-provenance">
+                        <span>{message.answer_status || "No status"}</span>
+                        {message.profile_snapshot_version && <span>Profile v{message.profile_snapshot_version}</span>}
+                        {message.knowledge_backend && <span>{message.knowledge_backend}</span>}
+                      </div>
+                    )}
+                    {message.unsupported_questions.length > 0 && (
+                      <p className="field-error">Unsupported: {message.unsupported_questions.join("; ")}</p>
+                    )}
+                    {message.evidence.length ? (
+                      <div className="evidence-list compact-evidence">
+                        {message.evidence.map((evidence) => (
+                          <div className="evidence-card" key={`${message.id}:${evidence.source_type}:${evidence.source_id}`}>
+                            <h4>{evidence.title}</h4>
+                            <code>{sourceTypeLabel(evidence.source_type)} · {evidence.source_id}</code>
+                            <p>{evidence.quote}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            </>
+          ) : (
+            <EmptyState title="Select a conversation" detail="Choose a session from the list to inspect its transcript and evidence." />
+          )}
+        </section>
+      </section>
+    </>
+  );
+}
+
+function conversationStatusLabel(conversation: ConversationSummary): string {
+  if (conversation.answer_status_counts.UNANSWERABLE) return "Unanswerable";
+  if (conversation.answer_status_counts.PARTIAL) return "Partial";
+  if (conversation.answer_status_counts.SUPPORTED) return "Supported";
+  return "No answers";
+}
+
+function RetrievalDebugView({
+  question,
+  limit,
+  debugging,
+  result,
+  runningEval,
+  evalResult,
+  setQuestion,
+  setLimit,
+  runRetrievalDebug,
+  runRetrievalEval,
+}: {
+  question: string;
+  limit: number;
+  debugging: boolean;
+  result: RetrievalDebugResponse | null;
+  runningEval: boolean;
+  evalResult: RetrievalEvalResponse | null;
+  setQuestion: React.Dispatch<React.SetStateAction<string>>;
+  setLimit: React.Dispatch<React.SetStateAction<number>>;
+  runRetrievalDebug: () => Promise<void>;
+  runRetrievalEval: () => Promise<void>;
+}) {
+  return (
+    <>
+      <header className="dashboard-header">
+        <div>
+          <p className="eyebrow">Retrieval debug</p>
+          <h1>Inspect evidence ranking</h1>
+          <p className="muted">Run a question through the active profile index and inspect scoring before generation.</p>
+        </div>
+        <div className="header-actions">
+          <button className="icon-label-button" type="button" onClick={() => void runRetrievalEval()} disabled={runningEval}>
+            <BarChart3 aria-hidden="true" />
+            {runningEval ? "Running eval" : "Run eval suite"}
+          </button>
+          <button className="primary icon-label-button" type="button" onClick={() => void runRetrievalDebug()} disabled={debugging || !question.trim()}>
+            <FileSearch aria-hidden="true" />
+            {debugging ? "Running" : "Run debug"}
+          </button>
+        </div>
+      </header>
+
+      <section className="card">
+        <div className="grid two">
+          <label className="field">
+            <span>Question</span>
+            <input
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void runRetrievalDebug();
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>Candidate limit</span>
+            <input
+              min={1}
+              max={25}
+              type="number"
+              value={limit}
+              onChange={(event) => setLimit(Math.max(1, Math.min(25, Number(event.target.value) || 1)))}
+            />
+          </label>
+        </div>
+      </section>
+
+      {evalResult && (
+        <section className="card">
+          <div className="panel-heading">
+            <div>
+              <h2>Retrieval eval</h2>
+              <p className="muted">{evalResult.passed}/{evalResult.total} cases passing from backend/evals/retrieval_cases.json. Pass rate {formatPercent(evalResult.pass_rate)}.</p>
+            </div>
+            <span className={evalResult.failed ? "status-pill warning" : "status-pill"}>{evalResult.failed ? `${evalResult.failed} failing` : "Passing"}</span>
+          </div>
+          <div className="eval-list">
+            {evalResult.cases.map((item) => (
+              <article className={item.passed ? "eval-row passed" : "eval-row failed"} key={item.id}>
+                <div>
+                  <h3>{item.question}</h3>
+                  <p>{item.expected_status} expected · {item.actual_status} actual</p>
+                  <p className="muted">
+                    Top: {item.top_candidate_title || "None"}
+                    {item.top_candidate_relevance !== null ? ` · ${scoreLabel(item.top_candidate_relevance)}` : ""}
+                  </p>
+                </div>
+                <strong>{item.passed ? "Pass" : "Fail"}</strong>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {result ? (
+        <>
+          <section className="metric-grid">
+            <MetricCard label="Answer status" value={result.answer_status} detail={`Profile v${result.snapshot_version}`} />
+            <MetricCard label="Candidates" value={String(result.candidates.length)} detail={`${result.selected_evidence.length} selected`} />
+            <MetricCard label="Backend" value={result.knowledge_backend} detail={result.knowledge_backend_version} />
+            <MetricCard label="Top relevance" value={result.candidates[0] ? scoreLabel(result.candidates[0].final_relevance) : "—"} detail="Final weighted score" />
+          </section>
+
+          <section className="card">
+            <div className="panel-heading">
+              <div>
+                <h2>Planned subquestions</h2>
+                <p className="muted">Only allowed subquestions are embedded and sent to retrieval.</p>
+              </div>
+              <FileSearch aria-hidden="true" />
+            </div>
+            <div className="subquestion-list">
+              {result.planned_subquestions.map((item, index) => (
+                <article className={item.allowed ? "subquestion-row allowed" : "subquestion-row blocked"} key={`${item.text}:${index}`}>
+                  <div>
+                    <h3>{item.text}</h3>
+                    <p>{item.reason}</p>
+                  </div>
+                  <span className={item.allowed ? "status-pill" : "status-pill warning"}>
+                    {item.allowed ? "Allowed" : "Blocked"} · {item.domain}
+                  </span>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="grid two">
+            <TokenCard title="Query terms" terms={result.query_terms} />
+            <TokenCard title="Expanded terms" terms={result.expanded_terms} />
+          </section>
+
+          {result.unsupported_questions.length > 0 && (
+            <section className="card">
+              <div className="panel-heading">
+                <div>
+                  <h2>Unsupported parts</h2>
+                  <p className="muted">These subquestions became partial-answer gaps.</p>
+                </div>
+                <span className="status-pill warning">{result.unsupported_questions.length}</span>
+              </div>
+              <ul className="check-list">
+                {result.unsupported_questions.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </section>
+          )}
+
+          <section className="card">
+            <div className="panel-heading">
+              <div>
+                <h2>Ranked candidates</h2>
+                <p className="muted">Vector score, lexical overlap, and final relevance from the active retrieval backend.</p>
+              </div>
+              <span className="status-pill">{result.answer_status}</span>
+            </div>
+            <div className="debug-candidate-list">
+              {result.candidates.map((candidate) => (
+                <article className={candidate.selected ? "debug-candidate selected" : "debug-candidate"} key={candidate.chunk_id}>
+                  <div className="debug-candidate-header">
+                    <div>
+                      <h3>#{candidate.rank} {candidate.title}</h3>
+                      <p>{sourceTypeLabel(candidate.source_type)} · {candidate.source_id}</p>
+                    </div>
+                    {candidate.selected && <span className="status-pill">Selected</span>}
+                  </div>
+                  <div className="score-grid">
+                    <MetricCard label="Vector" value={scoreLabel(candidate.vector_score)} detail="Embedding similarity" />
+                    <MetricCard label="Lexical" value={scoreLabel(candidate.lexical_overlap)} detail="Term overlap" />
+                    <MetricCard label="Final" value={scoreLabel(candidate.final_relevance)} detail="Selection score" />
+                  </div>
+                  <blockquote>{candidate.quote}</blockquote>
+                  {Object.keys(candidate.metadata).length > 0 && (
+                    <details className="metadata-debug">
+                      <summary>Metadata</summary>
+                      <pre>{JSON.stringify(candidate.metadata, null, 2)}</pre>
+                    </details>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : (
+        <section className="card">
+          <EmptyState title="No debug run yet" detail="Enter a question and run retrieval debug to inspect evidence ranking." />
+        </section>
+      )}
+    </>
+  );
+}
+
+function TokenCard({ title, terms }: { title: string; terms: string[] }) {
+  return (
+    <article className="card">
+      <h2>{title}</h2>
+      {terms.length ? (
+        <div className="tag-row">{terms.map((term) => <span key={term}>{term}</span>)}</div>
+      ) : (
+        <EmptyState title="No terms" detail="The tokenizer did not produce meaningful terms." />
+      )}
+    </article>
+  );
+}
+
 function IndexingView({
   published,
   indexStatus,
@@ -1627,6 +2531,42 @@ function IndexingView({
         <MetricCard label="Last indexed" value={indexStatus?.indexed_at ? new Date(indexStatus.indexed_at).toLocaleDateString() : "Never"} detail={indexStatus?.indexed_at ? new Date(indexStatus.indexed_at).toLocaleTimeString() : "No index yet"} />
       </section>
 
+      <section className="card">
+        <div className="panel-heading">
+          <div>
+            <h2>Embedding / index health</h2>
+            <p className="muted">Requested provider, actual provider, model, fallback state, and backend version.</p>
+          </div>
+          <FileSearch aria-hidden="true" />
+        </div>
+        <dl className="detail-list compact-list">
+          <div>
+            <dt>Requested provider</dt>
+            <dd>{indexStatus?.requested_embedding_provider || "Unknown"}</dd>
+          </div>
+          <div>
+            <dt>Actual provider</dt>
+            <dd>{indexStatus?.actual_embedding_provider || "Unknown"}</dd>
+          </div>
+          <div>
+            <dt>Model</dt>
+            <dd>{indexStatus?.embedding_model || "Not configured"}</dd>
+          </div>
+          <div>
+            <dt>Fallback</dt>
+            <dd>{indexStatus?.embedding_fallback_used ? "Used" : "Not used"}</dd>
+          </div>
+          <div>
+            <dt>Backend version</dt>
+            <dd>{indexStatus?.indexed_backend_version || "Not indexed"}</dd>
+          </div>
+          <div>
+            <dt>Last error</dt>
+            <dd>{indexStatus?.last_embedding_error || "None"}</dd>
+          </div>
+        </dl>
+      </section>
+
       {!published && !candidateVersion && (
         <section className="card">
           <h2>No published snapshot</h2>
@@ -1654,6 +2594,9 @@ function IndexingView({
             <p className="muted">
               {answer.status} · {answer.evidence.length} evidence item{answer.evidence.length === 1 ? "" : "s"} · Snapshot v{answer.snapshot_version} · {answer.knowledge_backend} {answer.knowledge_backend_version}
             </p>
+            {answer.unsupported_questions.length > 0 && (
+              <p className="field-error">Unsupported: {answer.unsupported_questions.join("; ")}</p>
+            )}
             <h3>Evidence</h3>
             <div className="evidence-list">
               {answer.evidence.map((item) => (
@@ -1916,14 +2859,41 @@ function NavButton({ active, onClick, children }: { active: boolean; onClick: ()
   return <button className={active ? "active nav-button" : "nav-button"} type="button" onClick={onClick}>{children}</button>;
 }
 
-function MetricCard({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <article className="metric-card">
+function MetricCard({ label, value, detail, onClick, disabled = false }: { label: string; value: string; detail: string; onClick?: () => void; disabled?: boolean }) {
+  const content = (
+    <>
       <p>{label}</p>
       <strong>{value}</strong>
       <span>{detail}</span>
+    </>
+  );
+  if (onClick) {
+    return (
+      <button className="metric-card metric-button" type="button" onClick={onClick} disabled={disabled}>
+        {content}
+      </button>
+    );
+  }
+  return (
+    <article className="metric-card">
+      {content}
     </article>
   );
+}
+
+function likelySectionFromGap(gap: ContentGap): SectionName {
+  if (gap.linked_source_type === "experience" || gap.inferred_topic.includes("experience")) return "experiences";
+  if (gap.linked_source_type === "project" || gap.inferred_topic.includes("project")) return "projects";
+  if (gap.linked_source_type === "skill" || gap.inferred_topic.includes("skill")) return "skills";
+  if (gap.linked_source_type === "education" || gap.inferred_topic.includes("education")) return "education";
+  if (gap.linked_source_type === "certification" || gap.inferred_topic.includes("certification")) return "certifications";
+  if (gap.linked_source_type === "achievement" || gap.inferred_topic.includes("achievement")) return "achievements";
+  return "personal_topics";
+}
+
+function suggestedGapText(gap: ContentGap): string {
+  const sourceHint = gap.linked_source_type ? ` for ${sourceTypeLabel(gap.linked_source_type)}` : "";
+  return `Add profile detail${sourceHint} that answers: ${gap.sample_question}`;
 }
 
 function PreviewSection({ title, children }: { title: string; children: React.ReactNode }) {

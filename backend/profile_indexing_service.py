@@ -2,16 +2,35 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+import uuid
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.answer_engine import AnswerEngine
+from backend.config import settings
 from backend.knowledge_backend import (
     DEFAULT_KNOWLEDGE_BACKEND,
     build_profile_chunks,
     cosine_similarity,
     embed_text,
+    meaningful_tokens,
+    query_terms,
 )
-from backend.profile_indexing_schemas import AskResponse, ProfileIndexStatusResponse
+from backend.profile_indexing_schemas import (
+    AnswerEvidence,
+    AnswerStatus,
+    AskResponse,
+    ProfileIndexStatusResponse,
+    RetrievalDebugCandidateResponse,
+    RetrievalDebugResponse,
+    RetrievalDebugSubquestionResponse,
+    RetrievalEvalCaseResponse,
+    RetrievalEvalResponse,
+)
+from backend.models import QuestionPlanLog
+from backend.question_planner import DEFAULT_QUESTION_PLANNER
 from backend.profile_service import (
     activate_snapshot,
     get_active_snapshot,
@@ -45,11 +64,201 @@ async def answer_question(db: AsyncSession, owner_id: str, question: str) -> Ask
     return await engine.answer(await engine.plan(db, owner_id, question))
 
 
+def _answer_status_from_relevance(relevances: list[float]) -> AnswerStatus:
+    if not relevances or relevances[0] < settings.profile_partial_threshold:
+        return "UNANSWERABLE"
+    return "SUPPORTED" if relevances[0] >= settings.profile_supported_threshold else "PARTIAL"
+
+
+def _planned_subquestion_response(question_plan) -> list[RetrievalDebugSubquestionResponse]:
+    return [
+        RetrievalDebugSubquestionResponse(
+            text=item.text,
+            allowed=item.allowed,
+            domain=item.domain,
+            reason=item.reason,
+        )
+        for item in question_plan.subquestions
+    ]
+
+
+def _planned_subquestion_log(question_plan) -> list[dict]:
+    return [
+        {
+            "text": item.text,
+            "allowed": item.allowed,
+            "domain": item.domain,
+            "reason": item.reason,
+        }
+        for item in question_plan.subquestions
+    ]
+
+
+async def _record_question_plan_log(db: AsyncSession, owner_id: str, question: str, question_plan, source: str) -> None:
+    db.add(
+        QuestionPlanLog(
+            id=f"question_plan_{uuid.uuid4().hex}",
+            owner_id=owner_id,
+            source=source,
+            question=question,
+            planned_subquestions=_planned_subquestion_log(question_plan),
+        )
+    )
+    await db.flush()
+
+
+async def debug_retrieval(
+    db: AsyncSession, owner_id: str, question: str, *, limit: int
+) -> RetrievalDebugResponse:
+    question_plan = await DEFAULT_QUESTION_PLANNER.plan(question)
+    await _record_question_plan_log(db, owner_id, question, question_plan, "retrieval_debug")
+    await db.commit()
+    planned_subquestions = _planned_subquestion_response(question_plan)
+    if not question_plan.allowed:
+        return RetrievalDebugResponse(
+            question=question,
+            answer_status="UNANSWERABLE",
+            snapshot_version=0,
+            knowledge_backend=DEFAULT_KNOWLEDGE_BACKEND.name,
+            knowledge_backend_version=DEFAULT_KNOWLEDGE_BACKEND.version,
+            planned_subquestions=planned_subquestions,
+            unsupported_questions=[item.text for item in question_plan.disallowed],
+            query_terms=sorted(query_terms(question)),
+            expanded_terms=sorted(meaningful_tokens(question)),
+            selected_evidence=[],
+            candidates=[],
+        )
+
+    debug_results = []
+    unsupported_questions = [item.text for item in question_plan.disallowed]
+    has_partial_allowed_subquestion = False
+    for subquestion in question_plan.allowed:
+        debug = await DEFAULT_KNOWLEDGE_BACKEND.retrieve_debug(
+            db, owner_id, subquestion.text, limit=limit
+        )
+        debug_results.append(debug)
+        relevances = [candidate.final_relevance for candidate in debug.candidates]
+        subquestion_status = _answer_status_from_relevance(relevances)
+        if subquestion_status == "UNANSWERABLE":
+            unsupported_questions.append(subquestion.text)
+        elif subquestion_status == "PARTIAL":
+            has_partial_allowed_subquestion = True
+            unsupported_questions.append(subquestion.text)
+
+    snapshot_version = debug_results[-1].snapshot_version if debug_results else 0
+    candidates_by_id = {}
+    for debug in debug_results:
+        for candidate in debug.candidates:
+            existing = candidates_by_id.get(candidate.chunk_id)
+            if existing is None or candidate.final_relevance > existing.final_relevance:
+                candidates_by_id[candidate.chunk_id] = candidate
+
+    candidates = sorted(
+        candidates_by_id.values(),
+        key=lambda candidate: (candidate.final_relevance, candidate.title),
+        reverse=True,
+    )
+    status = _answer_status_from_relevance(
+        [candidate.final_relevance for candidate in candidates]
+    )
+    if status == "SUPPORTED" and (unsupported_questions or has_partial_allowed_subquestion):
+        status = "PARTIAL"
+    selected = [
+        candidate
+        for index, candidate in enumerate(candidates, start=1)
+        if index <= limit
+        and candidate.final_relevance >= settings.profile_partial_threshold
+        and status != "UNANSWERABLE"
+    ]
+    all_query_terms = sorted({term for debug in debug_results for term in debug.query_terms})
+    all_expanded_terms = sorted({term for debug in debug_results for term in debug.expanded_terms})
+    return RetrievalDebugResponse(
+        question=question,
+        answer_status=status,
+        snapshot_version=snapshot_version,
+        knowledge_backend=DEFAULT_KNOWLEDGE_BACKEND.name,
+        knowledge_backend_version=DEFAULT_KNOWLEDGE_BACKEND.version,
+        planned_subquestions=planned_subquestions,
+        unsupported_questions=unsupported_questions,
+        query_terms=all_query_terms,
+        expanded_terms=all_expanded_terms,
+        selected_evidence=[
+            AnswerEvidence(
+                source_type=candidate.source_type,
+                source_id=candidate.source_id,
+                title=candidate.title,
+                quote=candidate.quote,
+            )
+            for candidate in selected
+        ],
+        candidates=[
+            RetrievalDebugCandidateResponse(
+                rank=index,
+                chunk_id=candidate.chunk_id,
+                source_type=candidate.source_type,
+                source_id=candidate.source_id,
+                title=candidate.title,
+                quote=candidate.quote,
+                vector_score=candidate.vector_score,
+                lexical_overlap=candidate.lexical_overlap,
+                final_relevance=candidate.final_relevance,
+                selected=candidate in selected,
+                metadata=candidate.metadata,
+            )
+            for index, candidate in enumerate(candidates, start=1)
+        ],
+    )
+
+
+async def run_retrieval_eval(db: AsyncSession, owner_id: str) -> RetrievalEvalResponse:
+    cases_path = Path(__file__).resolve().parent / "evals" / "retrieval_cases.json"
+    cases = json.loads(cases_path.read_text(encoding="utf-8"))
+    results: list[RetrievalEvalCaseResponse] = []
+    for case in cases:
+        debug = await debug_retrieval(db, owner_id, case["question"], limit=5)
+        expected_source_types = list(case.get("expected_source_types", []))
+        selected_source_types = [item.source_type for item in debug.selected_evidence]
+        expected_status = case["expected_status"]
+        status_matches = debug.answer_status == expected_status
+        if expected_status == "UNANSWERABLE":
+            source_matches = not debug.selected_evidence
+        else:
+            source_matches = bool(set(expected_source_types) & set(selected_source_types))
+        top_candidate = debug.candidates[0] if debug.candidates else None
+        results.append(
+            RetrievalEvalCaseResponse(
+                id=case["id"],
+                question=case["question"],
+                expected_status=expected_status,
+                actual_status=debug.answer_status,
+                expected_source_types=expected_source_types,
+                selected_source_types=selected_source_types,
+                top_candidate_title=top_candidate.title if top_candidate else None,
+                top_candidate_source_type=top_candidate.source_type if top_candidate else None,
+                top_candidate_relevance=top_candidate.final_relevance if top_candidate else None,
+                selected_evidence=debug.selected_evidence,
+                passed=status_matches and source_matches,
+            )
+        )
+    passed = sum(1 for item in results if item.passed)
+    failed_case_ids = [item.id for item in results if not item.passed]
+    return RetrievalEvalResponse(
+        total=len(results),
+        passed=passed,
+        failed=len(results) - passed,
+        pass_rate=round(passed / len(results), 4) if results else 0.0,
+        failed_case_ids=failed_case_ids,
+        cases=results,
+    )
+
+
 __all__ = [
     "answer_question",
     "build_profile_chunks",
     "cosine_similarity",
+    "debug_retrieval",
     "embed_text",
     "get_index_status",
     "index_and_activate_profile",
+    "run_retrieval_eval",
 ]

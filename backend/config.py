@@ -19,10 +19,6 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-small"
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
-    # --- Vector DB ---
-    vector_db: Literal["chroma"] = "chroma"
-    chroma_persist_dir: str = "./data/chroma"
-
     # --- Valkey ---
     valkey_url: str = "redis://localhost:6379"
 
@@ -60,6 +56,7 @@ class Settings(BaseSettings):
                                          # career queries score ~0.65-0.72
                                          # off-topic queries score ~0.50-0.58
     enable_response_cache: bool = True
+    enable_llm_question_planner: bool = False
     profile_partial_threshold: float = Field(default=0.10, ge=0.0, le=1.0)
     profile_supported_threshold: float = Field(default=0.15, ge=0.0, le=1.0)
     session_end_timeout_minutes: int = 10

@@ -41,7 +41,8 @@ function resolveBaseUrl(): string {
     (document.currentScript as HTMLScriptElement | null) ??
     document.querySelector<HTMLScriptElement>(
       'script[src*="widget"]'
-    );
+    ) ??
+    document.querySelector<HTMLScriptElement>("script[data-api-key]");
 
   if (script?.src) {
     try {
@@ -58,7 +59,8 @@ function resolveBaseUrl(): string {
 function readConfig(): WidgetConfig & { themeColor: string } {
   const script =
     (document.currentScript as HTMLScriptElement | null) ??
-    document.querySelector<HTMLScriptElement>('script[src*="widget"]');
+    document.querySelector<HTMLScriptElement>('script[src*="widget"]') ??
+    document.querySelector<HTMLScriptElement>("script[data-api-key]");
 
   const get = (attr: string, fallback = "") =>
     script?.dataset[attr] ?? fallback;

@@ -120,6 +120,7 @@ class Message(Base):
     profile_snapshot_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     knowledge_backend: Mapped[str | None] = mapped_column(String, nullable=True)
     knowledge_backend_version: Mapped[str | None] = mapped_column(String, nullable=True)
+    answer_metadata: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     conversation: Mapped[Conversation] = relationship("Conversation", back_populates="messages")
@@ -145,6 +146,29 @@ class MessageEvidence(Base):
     quote: Mapped[str] = mapped_column(Text, nullable=False)
 
     message: Mapped[Message] = relationship("Message", back_populates="evidence")
+
+
+class ContentGap(Base):
+    """Aggregated missing-content signal from weak visitor answers."""
+
+    __tablename__ = "content_gaps"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "normalized_question", name="uq_content_gap_owner_question"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    normalized_question: Mapped[str] = mapped_column(String, nullable=False)
+    sample_question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer_status: Mapped[str] = mapped_column(String, nullable=False)
+    inferred_topic: Mapped[str] = mapped_column(String, nullable=False)
+    linked_source_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    linked_source_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    workflow_status: Mapped[str] = mapped_column(String, nullable=False, default="open")
+    owner_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
 class AgentAction(Base):
@@ -207,8 +231,26 @@ class ProfileIndexState(Base):
     owner_id: Mapped[str] = mapped_column(String, primary_key=True)
     indexed_snapshot_version: Mapped[int] = mapped_column(Integer, nullable=False)
     backend_version: Mapped[str | None] = mapped_column(String, nullable=True)
+    requested_embedding_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    actual_embedding_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(String, nullable=True)
+    embedding_fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_embedding_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     indexed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class QuestionPlanLog(Base):
+    """Stores question decomposition/classification pairs for future retrieval evals."""
+
+    __tablename__ = "question_plan_logs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    planned_subquestions: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 
 class ProfileIndexChunk(Base):
