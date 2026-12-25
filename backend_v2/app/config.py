@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     valkey_url: str = "redis://localhost:6380/0"
     # Questions per day from one IP address, and in one session, for each owner.
     chat_daily_limit: int = 30
+
+    # Sends each chat to LangSmith: questions, passages found and answers.
+    trace_chat: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
     # Superuser connection, for migrations. It bypasses row-level security.
     admin_database_url: str = (
         "postgresql+psycopg://taars_admin:taars_admin@localhost:5433/taars_v2"

@@ -18,6 +18,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
+from langchain_core.callbacks import BaseCallbackHandler
 
 from app.api.auth import ChatOwnerId
 from app.graph.build import graph
@@ -85,11 +86,17 @@ def _source(source: Source) -> dict:
     }
 
 
-async def _answer(context: ChatContext, session_id: str, question: str) -> AsyncIterator[str]:
+async def _answer(
+    context: ChatContext,
+    session_id: str,
+    question: str,
+    tracer: BaseCallbackHandler | None,
+) -> AsyncIterator[str]:
     sent, output = False, None
     try:
         async for mode, data in graph.astream(
             {"session_id": session_id, "question": question},
+            config={"run_name": "chat", "callbacks": [tracer] if tracer else []},
             context=context,
             stream_mode=["custom", "values"],
         ):
@@ -123,7 +130,7 @@ async def stream(
     address = request.client.host if request.client else "unknown"
     allowed = await state.rate_limiter.allow(owner_id, address, session_id)
     return StreamingResponse(
-        _answer(context, session_id, q.strip()) if allowed else _over_limit(),
+        _answer(context, session_id, q.strip(), state.tracer) if allowed else _over_limit(),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

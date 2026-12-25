@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import rate_limit
+from app import rate_limit, tracing
 from app.api import chat, documents, review
 from app.api import settings as settings_api
 from app.config import Settings
@@ -31,6 +31,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Needed with or without the job loop: edited text is embedded by the API.
     app.state.embedder = create_embedder(settings)
     app.state.llm = llm = create_llm(settings)
+    app.state.tracer = tracing.create_tracer(settings)
     valkey = rate_limit.connect(settings.valkey_url)
     app.state.rate_limiter = rate_limit.RateLimiter(valkey, settings.chat_daily_limit)
 
@@ -56,6 +57,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         job_loop.cancel()
         with suppress(asyncio.CancelledError):
             await job_loop
+    if app.state.tracer:
+        app.state.tracer.client.flush()  # send what is still queued
     await valkey.aclose()
     await engine.dispose()
 

@@ -433,7 +433,7 @@ Build the eval set before tuning retrieval. Start with about 40 questions agains
 | Data leaks between owners | 0 |
 | Time to first word, typical question | ≤ 4 seconds |
 
-LangSmith traces each node's timing, token use and result, so a bad answer can be traced to the step that caused it. Traces include visitor questions and owner content, so before public launch decide what to mask (`LANGSMITH_HIDE_INPUTS`, `LANGSMITH_HIDE_OUTPUTS`) and how long to keep them, alongside O5.
+Only the chat flow is traced, never ingestion, and only when `TRACE_CHAT=true`; `LANGSMITH_TRACING` is not read. LangSmith traces each node's timing, token use and result, so a bad answer can be traced to the step that caused it. Traces include visitor questions and owner content, so before public launch decide what to mask (`LANGSMITH_HIDE_INPUTS`, `LANGSMITH_HIDE_OUTPUTS`) and how long to keep them, alongside O5.
 
 ---
 
@@ -492,3 +492,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Sources carry no quoted text; a popup showing only the cited section is task 2.9b. Citation markers stay visible (section 8) |
 | 2026-12-25 | Added the sources endpoint; turns record which items were cited (section 8) |
 | 2026-12-25 | Visitor limit set at 30 a day; the limit screen has no email form (section 9) |
+| 2026-12-25 | Tracing has its own switch, off by default (section 11). A cited passage carries the links written in it (section 7) |

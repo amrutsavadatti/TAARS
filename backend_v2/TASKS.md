@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 2.11
+**Next task:** 3.1
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -78,7 +78,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | [x] | **2.9 Chat endpoint** | Streaming endpoint using the current widget's events | The existing widget works unchanged |
 | [x] | **2.9b Source popup** | Clicking a source in the widget opens a popup with that section of the extracted text, highlighted. A link source opens its URL. Needs a widget change and a chat-key endpoint | Only a cited section of an approved document can be opened; excluded text never shows |
 | [x] | **2.10 Rate limits** | Per-visitor limits, with a fallback if Valkey is down | Limits still apply with Valkey stopped |
-| [ ] | **2.11 Milestone check** | Worked example in the widget, with LangSmith traces | You can follow each step of the answer in LangSmith |
+| [x] | **2.11 Milestone check** | Worked example in the widget, with LangSmith traces | You can follow each step of the answer in LangSmith |
 
 ---
 

@@ -40,6 +40,12 @@ def no_shared_valkey(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_tracing(monkeypatch):
+    """Whatever .env says, no test sends anything to LangSmith."""
+    monkeypatch.setattr(main.settings, "trace_chat", False)
+
+
+@pytest.fixture(autouse=True)
 def no_real_models(monkeypatch):
     """The app gets fake models, so no test can call a real one."""
     monkeypatch.setattr(main, "create_llm", lambda settings: FakeLLM("notes"))

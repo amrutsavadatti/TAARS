@@ -118,7 +118,7 @@ def found(*items) -> Finding:
 
 def test_cited_sources_carry_stored_titles_and_links(owner, monkeypatch):
     project = fact("project", "Parcel Tracker")
-    passage = chunk(0, "Events arrive through a queue.", context="Projects: M > Parcel Tracker")
+    passage = chunk(5, "Events arrive through a queue.", context="Projects: M > Parcel Tracker")
     demo = link("https://example.com/demo", "Live demo")
     add(owner, project, passage, link(STORED, "Code", fact_id=project.id), demo)
     uncited = chunk(1, "Not cited.")
@@ -203,3 +203,15 @@ def test_gaps_are_private_to_each_owner(owner, monkeypatch):
         return rows
 
     assert asyncio.run(read_as_sam()) == []
+
+
+def test_a_cited_passage_carries_the_links_written_in_it(owner, monkeypatch):
+    passage = chunk(2, "Built a tracker. Demo.")
+    passage.first_block, passage.last_block = 2, 4
+    inside, outside = link("https://example.com/in", "Demo"), link("https://example.com/out", "Other")
+    inside.source_block, outside.source_block = 3, 5
+    add(owner, passage, inside, outside)
+
+    _, output, _ = ask(owner, monkeypatch, ["q"], {"q": found(passage)}, "Built it [S1].")
+
+    assert [(s.type, s.url) for s in output["sources"]] == [("chunk", "https://example.com/in")]

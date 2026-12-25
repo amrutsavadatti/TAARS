@@ -36,6 +36,12 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Milestone check (2.11)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 87 | High | With tracing on, questions, passages and answers are stored by LangSmith, unmasked and with no retention limit set. | Decide masking and retention before tracing real visitors | 6.3 |
+| 88 | Medium | In the traced example the answer began after about 4 seconds, at the edge of the 4-second target, with two research loops of up to 3 seconds each. | Measure across the eval set; fewer model calls in research | 3.x, 4.x |
+
 ## Rate limits (2.10)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|

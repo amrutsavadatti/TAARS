@@ -22,7 +22,7 @@ async def describe_sources(
 ) -> dict[uuid.UUID, list[tuple[str, str, str | None]]]:
     """(type, title, url) for each ID that is a live item of this owner.
 
-    A fact gets its own links. owner_id must come from the API key.
+    A fact gets its own links, and a passage those written in it. owner_id must come from the API key.
     """
     found: dict[uuid.UUID, list[tuple[str, str, str | None]]] = {}
     async with owner_session(sessions, owner_id) as session:
@@ -38,6 +38,16 @@ async def describe_sources(
             title = f"{fact.title} at {fact.organization}" if fact.organization else fact.title
             found[fact.id] = [("fact", title, url) for url in fact_links.get(fact.id, [None])]
 
-        for chunk in await session.scalars(live_chunks(owner_id).where(StoredChunk.id.in_(ids))):
-            found[chunk.id] = [("chunk", chunk.context, None)]
+        chunks = await session.scalars(live_chunks(owner_id).where(StoredChunk.id.in_(ids)))
+        for chunk in chunks.all():
+            written_here = await session.scalars(
+                live_links(owner_id)
+                .where(
+                    Link.document_id == chunk.document_id,
+                    Link.source_block.between(chunk.first_block, chunk.last_block),
+                )
+                .order_by(Link.source_block, Link.url)
+            )
+            urls = dict.fromkeys(link.url for link in written_here)
+            found[chunk.id] = [("chunk", chunk.context, url) for url in urls or [None]]
     return found
