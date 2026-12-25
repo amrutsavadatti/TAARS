@@ -36,6 +36,14 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Analyze and scope (2.5)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 55 | High | The model's label is the only thing that keeps protected questions out. It was right on a handful of made-up ones, against a target of 100%. | Eval set of protected and manipulation questions | 3.2 |
+| 56 | High | A question's length is not limited, so one visitor can cause large model costs. | Limit at the chat endpoint | 2.9 |
+| 57 | Medium | If the model leaves out part of a question, nothing notices. | Eval compound questions | 3.2 |
+| 58 | Low | Career questions that mention a sensitive subject may be declined, such as "Did they study religion or politics?" | Add to the evals before changing the prompt | 3.2 |
+
 ## Answer graph (2.4)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|

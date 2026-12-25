@@ -1,33 +1,30 @@
 """The graph's steps.
 
-split_into_parts, research_part and write_answer are stand-ins with no model.
-Later tasks replace them; the nodes around them stay.
+research_part and write_answer are stand-ins with no model. Later tasks replace
+them; the nodes around them stay.
 """
 
 import logging
-import re
 
 from langgraph.runtime import Runtime
 from langgraph.types import Send
 
+from app.graph.analyze import split_into_parts
 from app.graph.state import (
     ChatContext,
     ChatState,
     PartResult,
     QuestionPart,
     ResearchInput,
+    is_researched,
 )
 from app.storage.conversations import Status, Turn, load_history, save_turn
+from app.storage.owner_settings import load_owner_settings
 
 logger = logging.getLogger(__name__)
 
 # Visitors control the question, so the work it can cause needs a ceiling.
 MAX_PARTS = 6
-
-
-async def split_into_parts(question: str, history: list[Turn]) -> list[QuestionPart]:
-    """Stand-in: one part for each question mark."""
-    return [QuestionPart(text.strip()) for text in re.findall(r"[^?]+\??", question) if text.strip()]
 
 
 async def research_part(part: QuestionPart, context: ChatContext) -> tuple[str, tuple]:
@@ -44,15 +41,19 @@ async def write_answer(parts: list[QuestionPart], results: dict[int, PartResult]
 
 
 async def load_context(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
-    history = await load_history(
-        runtime.context.sessions, runtime.context.owner_id, state["session_id"]
-    )
-    return {"history": history}
+    sessions, owner_id = runtime.context.sessions, runtime.context.owner_id
+    return {
+        "history": await load_history(sessions, owner_id, state["session_id"]),
+        "settings": await load_owner_settings(sessions, owner_id),
+    }
 
 
-async def analyze(state: ChatState) -> dict:
-    parts = await split_into_parts(state["question"], state["history"])
-    return {"parts": parts[:MAX_PARTS]}
+async def analyze(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
+    parts = await split_into_parts(state["question"], state["history"], runtime.context.llm)
+    parts = parts[:MAX_PARTS]
+    if any(part.scope == "manipulation" for part in parts):
+        logger.warning("Manipulation attempt for owner %s", runtime.context.owner_id)
+    return {"parts": parts}
 
 
 def fan_out(state: ChatState) -> list[Send] | str:
@@ -60,7 +61,7 @@ def fan_out(state: ChatState) -> list[Send] | str:
     branches = [
         Send("research", ResearchInput(index=index, part=part))
         for index, part in enumerate(state["parts"])
-        if part.in_scope
+        if is_researched(part, answer_logistics=state["settings"].answer_logistics)
     ]
     return branches or "compose"  # nothing to research
 

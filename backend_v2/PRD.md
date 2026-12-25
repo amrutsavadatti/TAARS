@@ -72,12 +72,12 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C23 | Postgres row-level security backs up owner filtering in every query | 9, 12 |
 | C24 | v2 runs its own Postgres and Valkey from `backend_v2/docker-compose.yml`, sharing nothing with v1. The API runs outside Docker for now. | 10 |
 | C25 | No v1 data is imported; owners start again from documents (was O6) | 4 |
+| C26 | Salary, visa, notice-period and relocation answers are off until the owner opts in (was P6) | 6 |
 
 ### Proposed: please confirm or change
 | # | Recommendation | Alternative | Affects |
 |---|---|---|---|
 | P3 | Job fit shows matches and gaps, with no score | Add a percentage or rating | 6 |
-| P6 | Salary, visa and notice-period answers are off until the owner opts in | Answer whenever the documents mention them | 6 |
 
 ### Open
 | # | Question | Needed by |
@@ -223,6 +223,7 @@ class ChatState(TypedDict):
     session_id: str
     question: str
     history: list[Turn]
+    settings: OwnerSettings
     parts: list[QuestionPart]     # text, scope, question type
     results: Annotated[list[PartResult], operator.add]  # merged from branches
     answer: str
@@ -231,6 +232,8 @@ class ChatState(TypedDict):
 ```
 
 The owner ID is not part of the state. The server passes it as LangGraph runtime context (see Tools), so no step or model reply can change it.
+
+Each part has a type that hints at what research needs: `fact`, `list`, `duration`, `links` or `opinion`.
 
 ### Rules
 - **Hybrid search:** combine vector and keyword results. Vector search handles paraphrases; keyword search handles exact names such as "FastAPI".
@@ -330,6 +333,7 @@ This means the bot **can't invent a URL**. Links in the prose are limited to app
 | `PATCH /api/v1/documents/{id}/chunks/{id}`, `.../facts/{id}`, `.../links/{id}` | Owner | Correct or exclude one extracted item |
 | `POST /api/v1/documents/{id}/versions` | Owner | Upload a replacement; the current version stays live until it is approved |
 | `DELETE /api/v1/documents/{id}` | Owner | Delete a document and what came from it |
+| `GET`, `PUT /api/v1/settings` | Owner | Read and change settings, such as the logistics opt-in |
 | `GET /api/v1/gaps` | Owner | Questions visitors asked that couldn't be answered |
 
 ### Streaming contract
@@ -480,3 +484,5 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Added the review endpoints for editing and excluding items (section 8). Excluding a passage also hides the facts and links taken from it. |
 | 2026-12-25 | A new version is stored as its own document that replaces the old one on approval (sections 4 and 8) |
 | 2026-12-25 | Removed `owner_id` from the graph state; it is passed only as runtime context (section 5) |
+| 2026-12-25 | Confirmed logistics answers are off until the owner opts in (P6 → C26) |
+| 2026-12-25 | Defined question types (section 5), added owner settings to the state and the settings endpoints (sections 5 and 8) |

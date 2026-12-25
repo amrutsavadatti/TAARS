@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 from app.api import documents, review
+from app.api import settings as settings_api
 from app.config import Settings
 from app.embeddings import create_embedder
 from app.ingestion import pipeline, runner
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(documents.router)
 app.include_router(review.router)
+app.include_router(settings_api.router)
 
 
 @app.get("/health")

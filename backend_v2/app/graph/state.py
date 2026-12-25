@@ -11,13 +11,16 @@ from typing import Annotated, Literal, TypedDict
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.llm import LLMClient
 from app.storage.conversations import Status, Turn
+from app.storage.owner_settings import OwnerSettings
 
 Scope = Literal[
     "career", "job_fit", "vibe", "logistics", "protected", "unrelated", "manipulation"
 ]
-# Logistics depends on an owner setting, which arrives with the scope policy.
+# Logistics is answered too, but only if the owner has opted in.
 IN_SCOPE: tuple[Scope, ...] = ("career", "job_fit", "vibe")
+QuestionType = Literal["fact", "list", "duration", "links", "opinion"]
 
 # How well the evidence covers a part. "failed" means it couldn't be checked.
 Verdict = Literal["enough", "partial", "none", "failed"]
@@ -29,16 +32,19 @@ class ChatContext:
 
     owner_id: uuid.UUID  # from the API key, never from the visitor or a model
     sessions: async_sessionmaker[AsyncSession]
+    llm: LLMClient
 
 
 @dataclass(frozen=True)
 class QuestionPart:
     text: str
     scope: Scope = "career"
+    type: QuestionType = "fact"  # a hint for research
 
-    @property
-    def in_scope(self) -> bool:
-        return self.scope in IN_SCOPE
+
+def is_researched(part: QuestionPart, *, answer_logistics: bool) -> bool:
+    """The scope policy: whether this part is looked into, or declined."""
+    return part.scope in IN_SCOPE or (part.scope == "logistics" and answer_logistics)
 
 
 @dataclass(frozen=True)
@@ -68,6 +74,7 @@ class ChatOutput(TypedDict):
 
 class ChatState(ChatInput, ChatOutput):
     history: list[Turn]
+    settings: OwnerSettings
     parts: list[QuestionPart]
     results: Annotated[list[PartResult], operator.add]  # merged from the branches
 

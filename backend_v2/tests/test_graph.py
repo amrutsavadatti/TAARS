@@ -1,6 +1,7 @@
 """The shape of the answer graph, with stand-in logic and no model."""
 
 import asyncio
+import re
 import uuid
 
 import pytest
@@ -11,8 +12,19 @@ from app.graph.state import ChatContext, PartResult, QuestionPart
 from app.storage.conversations import load_history
 from app.storage.db import create_engine, create_session_factory
 from tests.conftest import APP_URL, make_owner
+from tests.fakes import FakeLLM
 
 THREE_PARTS = "What did they build? Are they married? Do they know Rust?"
+
+
+@pytest.fixture(autouse=True)
+def split_on_question_marks(monkeypatch):
+    """Analyzing is tested on its own. Here each "?" ends a part."""
+
+    async def split(question, history, llm):
+        return [QuestionPart(t.strip()) for t in re.findall(r"[^?]+\??", question) if t.strip()]
+
+    monkeypatch.setattr(nodes, "split_into_parts", split)
 
 
 @pytest.fixture
@@ -26,7 +38,7 @@ def ask(owner, question, session_id="s1") -> tuple[dict, list]:
     async def scenario():
         engine = create_engine(APP_URL)
         sessions = create_session_factory(engine)
-        context = ChatContext(owner_id=owner.owner_id, sessions=sessions)
+        context = ChatContext(owner_id=owner.owner_id, sessions=sessions, llm=FakeLLM(""))
         try:
             output = await graph.ainvoke(
                 {"session_id": session_id, "question": question}, context=context
@@ -40,7 +52,7 @@ def ask(owner, question, session_id="s1") -> tuple[dict, list]:
 
 
 def use_parts(monkeypatch, *scopes):
-    async def split(question, history):
+    async def split(question, history, llm):
         return [QuestionPart(f"part {n}", scope) for n, scope in enumerate(scopes)]
 
     monkeypatch.setattr(nodes, "split_into_parts", split)
@@ -162,7 +174,7 @@ def test_the_number_of_parts_is_limited(owner):
 def test_earlier_turns_are_loaded_and_results_do_not_carry_over(owner, monkeypatch):
     seen = []
 
-    async def split(question, history):
+    async def split(question, history, llm):
         seen.append([turn.question for turn in history])
         return [QuestionPart(question)]
 
@@ -185,7 +197,7 @@ def test_the_visitor_cannot_choose_the_owner(owner):
         try:
             await graph.ainvoke(
                 {"session_id": "s1", "question": "Hello?", "owner_id": sam.owner_id},
-                context=ChatContext(owner_id=owner.owner_id, sessions=sessions),
+                context=ChatContext(owner.owner_id, sessions, FakeLLM("")),
             )
             return (
                 await load_history(sessions, owner.owner_id, "s1"),

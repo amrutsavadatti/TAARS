@@ -268,3 +268,12 @@ class Message(Base):
     # IDs of the chunks, facts and links the answer used.
     evidence: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OwnerSetting(Base):
+    __tablename__ = "owner_settings"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("owners.id", ondelete="CASCADE"), primary_key=True
+    )
+    answer_logistics: Mapped[bool] = mapped_column(server_default=text("false"))

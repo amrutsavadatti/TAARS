@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 2.5
+**Next task:** 2.6
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -71,7 +71,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | [x] | **2.2 Other lookups** | Facts, experience, section and link functions | Each works without an LLM and stays within one owner |
 | [x] | **2.3 Conversations** | `conversations` and `messages` tables; load and save turns | Recent turns load in the right order |
 | [x] | **2.4 Graph skeleton** | State, nodes and branches using placeholder logic | A three-part question fans out and joins again |
-| [ ] | **2.5 Analyze and scope** | Split questions, resolve follow-ups, apply the scope policy | Protected and unrelated parts are refused; the rest continue |
+| [x] | **2.5 Analyze and scope** | Split questions, resolve follow-ups, apply the scope policy | Protected and unrelated parts are refused; the rest continue |
 | [ ] | **2.6 Research with tools** | LangChain `create_agent` with the five read-only tools and a 4-call limit | It finds evidence, stops at the limit, and can't switch owner |
 | [ ] | **2.7 Compose** | One streamed answer covering answers, gaps and refusals | Every part of the question is addressed |
 | [ ] | **2.8 Citations and links** | Check source IDs, attach stored URLs, strip any others, log gaps | An invented source or URL never reaches the visitor |
@@ -130,4 +130,3 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | 1.14 (real calls) | `OPENAI_API_KEY` in `backend_v2/.env` |
 | 4.1 | `OPENROUTER_API_KEY` in `backend_v2/.env` |
 | 5.3 | Decision P3 (job fit without a score) |
-| 2.5 | Decision P6 (salary and visa answers off by default) |
