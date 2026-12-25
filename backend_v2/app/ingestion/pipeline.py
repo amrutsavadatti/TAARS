@@ -5,17 +5,18 @@ Each step replaces its own earlier output, so running a job again is safe.
 
 import asyncio
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from app.ingestion.classify import classify
 from app.ingestion.errors import PermanentError
+from app.ingestion.extract import Extracted, extract
 from app.ingestion.parse import parse_file
 from app.llm import LLMClient
 from app.storage.db import owner_session
 from app.storage.files import FileRef, FileStorage
-from app.storage.models import Document
+from app.storage.models import Document, Fact, Link
 
 
 @dataclass(frozen=True)
@@ -31,8 +32,26 @@ def _read(storage: FileStorage, file: FileRef) -> bytes:
         return source.read()
 
 
+async def _save(session, job: Job, found: Extracted) -> None:
+    """Replace this document's facts and links."""
+    for model in (Link, Fact):
+        await session.execute(
+            delete(model).where(
+                model.owner_id == job.owner_id, model.document_id == job.document_id
+            )
+        )
+    mine = {"owner_id": job.owner_id, "document_id": job.document_id}
+    facts = [Fact(id=uuid.uuid4(), **mine, **asdict(fact)) for fact in found.facts]
+    session.add_all(facts)
+    await session.flush()  # links refer to facts
+    for link in found.links:
+        values = asdict(link)
+        at = values.pop("fact")
+        session.add(Link(**mine, **values, fact_id=None if at is None else facts[at].id))
+
+
 async def process_document(job: Job, sessions, storage: FileStorage, llm: LLMClient) -> None:
-    """Parse and classify. Chunking and the later steps come in later tasks."""
+    """Parse, classify and extract. Indexing and review come in later tasks."""
     this_document = (Document.owner_id == job.owner_id, Document.id == job.document_id)
 
     async with owner_session(sessions, job.owner_id) as session:
@@ -49,8 +68,10 @@ async def process_document(job: Job, sessions, storage: FileStorage, llm: LLMCli
 
     # No transaction is open while waiting for the model.
     document_type = await classify(llm, filename, blocks)
+    found = await extract(llm, blocks, document_type, filename)
 
     async with owner_session(sessions, job.owner_id) as session:
         await session.execute(
             update(Document).where(*this_document).values(document_type=document_type)
         )
+        await _save(session, job, found)

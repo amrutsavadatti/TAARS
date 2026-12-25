@@ -67,6 +67,19 @@ def test_it_sends_a_chat_request_and_returns_the_reply(server):
     ]
 
 
+def test_a_schema_asks_for_json_that_matches_it(server):
+    base_url, requests = server
+    llm = OpenAICompatibleLLM(base_url, "made-up/model", "made-up-key", "none")
+    schema = {"title": "Reply", "type": "object", "properties": {"a": {"type": "string"}}}
+
+    # The text comes back as it is, even though it doesn't match.
+    assert asyncio.run(llm.complete("List.", "A document.", schema)) == "resume"
+
+    ((_, _, body),) = requests
+    assert body["response_format"]["type"] == "json_schema"
+    assert body["response_format"]["json_schema"]["name"] == "Reply"
+
+
 def test_without_a_key_nothing_is_sent(server, monkeypatch):
     base_url, requests = server
     monkeypatch.setenv("OPENAI_API_KEY", "a-key-for-someone-else")

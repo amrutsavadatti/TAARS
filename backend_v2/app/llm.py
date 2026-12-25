@@ -8,8 +8,8 @@ from app.config import Settings
 
 
 class LLMClient(Protocol):
-    async def complete(self, system: str, user: str) -> str:
-        """One reply to one message."""
+    async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
+        """One reply to one message. With a schema, the reply should be JSON matching it."""
 
 
 class OpenAICompatibleLLM:
@@ -29,14 +29,24 @@ class OpenAICompatibleLLM:
                 api_key=api_key,
                 reasoning_effort=reasoning_effort or None,
                 temperature=0,
-                timeout=60,
+                # Listing a long document's facts takes a while.
+                timeout=180,
                 max_retries=2,
+                use_responses_api=False,  # other providers only have chat completions
             )
 
-    async def complete(self, system: str, user: str) -> str:
+    async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
         if self.chat is None:
             raise RuntimeError("Set NVIDIA_API_KEY in backend_v2/.env to call the model.")
-        response = await self.chat.ainvoke([("system", system), ("human", user)])
+        messages = [("system", system), ("human", user)]
+        if json_schema is None:
+            response = await self.chat.ainvoke(messages)
+        else:
+            chat = self.chat.with_structured_output(
+                json_schema, method="json_schema", include_raw=True
+            )
+            # The caller reads the text itself, so one bad item doesn't lose the rest.
+            response = (await chat.ainvoke(messages))["raw"]
         return str(response.text)
 
 

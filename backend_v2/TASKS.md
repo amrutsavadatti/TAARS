@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 1.13
+**Next task:** 1.14
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -11,6 +11,7 @@ Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the ord
 4. If a task grows past roughly 300 lines of non-test code, split it.
 5. Add a dependency only in the task that first needs it.
 6. If a decision changes, update the PRD first, then this file.
+7. Record new concerns and edge cases in [CONCERNS.md](CONCERNS.md).
 
 **Status:** `[ ]` to do · `[~]` ready for your review · `[x]` approved
 
@@ -48,7 +49,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 |---|---|---|---|
 | [x] | **1.11 LLM client and classifier** | Swappable LLM client (NVIDIA, plus a fake for tests); document type label; uploads are parsed, labelled and saved with the label | Sample documents get the right label |
 | [x] | **1.12 Chunker** | Splitting by type and structure, with context prefixes; no LLM | Sample documents split where a person would expect |
-| [ ] | **1.13 Facts and links** | `facts` and `links` tables; extraction with a source for each item | Facts from a sample resume point back to the right text |
+| [x] | **1.13 Facts and links** | `facts` and `links` tables; extraction with a source for each item | Facts from a sample resume point back to the right text |
 | [ ] | **1.14 Embeddings and index** | `chunks` table, OpenAI embeddings (plus a fake), keyword index | Chunks are stored; running it twice creates no duplicates |
 
 ### Going live

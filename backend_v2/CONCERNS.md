@@ -1,0 +1,58 @@
+# TAARS Backend v2: Concerns and edge cases
+
+Known problems and open questions, to resolve later. The PRD holds decisions and TASKS.md holds the order of work. This file only records what still needs attention.
+
+**Priority:** High = could show visitors something wrong or private. Medium = an owner would notice. Low = tidiness.
+
+When one is resolved, delete its row. Git keeps the history.
+
+## Facts and links (1.13)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 1 | High | Summaries from the model are not checked against the document. | Treat them as unverified, and show them at review | 1.15 |
+| 3 | High | Only the prompt keeps contact, health and similar details out of facts. | Code-level flags | 5.1 |
+| 4 | Medium | An achievement's source block is taken on trust, because achievements are often reworded. | Ask the model for a short exact quote and check it | 3.x |
+| 5 | Medium | Outside resumes, a skill is checked against the whole document. With several projects in one file, a skill can land on the wrong one. | Check against the project's own section | 4.3 |
+| 6 | Medium | A long document is read in pieces. An entry cut between two pieces loses context, and the same fact can be stored twice if its dates differ. | Cut before headings; overlap pieces | 4.3 |
+| 7 | Medium | Dropped facts are only logged. The owner never learns something was left out. | Show them at review | 1.15 |
+| 8 | Medium | Each URL is stored once, on its first appearance. If two projects share a link, the second doesn't get it. | Store one row per appearance | 2.8 |
+| 9 | Medium | The real model has only been tried on very short samples. | Eval set with realistic documents | 3.x |
+| 30 | Medium | A resume fact's employer must be written in that entry. When one company name covers two roles without a heading, the second role loses it. | Look back to the company line above | 4.3 |
+| 31 | Low | Dates written as `'21` or in another language are dropped, and a month in a range such as "Jun - Aug 2021" is reduced to the year. | Read more date formats | 4.3 |
+| 32 | Low | A shortened title still passes: "Engineer" is found inside "Senior Engineer". | Compare with the whole title line | 4.3 |
+
+## Chunking (1.12)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 10 | Medium | Jobs without headings are separated by guesswork (a paragraph after bullets, or a second dated line). Unusual layouts can merge or split entries. | Test more real exports | 4.3 |
+| 11 | Medium | Resume section titles are recognized from a fixed English list. Others, such as "Where I've worked", are missed. | Extend the list, or let the model label titles | 4.3 |
+| 12 | Low | In Word files without a styled name, chunk context uses the filename. | Treat a resume's first line as the name | 4.3 |
+| 13 | Low | Chunk size is estimated as 4 characters per token. | Count tokens, if the embedding model needs it | 1.14 |
+
+## Parsing (1.8 to 1.10)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 14 | High | Invisible text in a PDF is read like normal text, so hidden content could reach facts and answers. | Skip invisible or background-colored text | 5.1 |
+| 15 | Medium | Scanned pages in a partly scanned PDF are skipped without a warning. | Warn at review; OCR later | 1.15 |
+| 16 | Medium | PDF headings and columns are guessed from font size and position. | Test more real exports | 4.3 |
+| 17 | Medium | PDF tables are read line by line. | Table extraction | 4.3 |
+| 18 | Low | Markdown front matter is not handled. PDF text keeps line breaks mid-sentence. | Strip and rejoin | 4.3 |
+
+## Uploads, jobs and accounts
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 19 | High | No task covers revoking or replacing API keys. A leaked key stays valid. | Add a task | Milestone 6 |
+| 20 | Medium | Re-uploading a failed file returns the failed document, so it can't be retried. | Retry on re-upload, or delete | 1.16 |
+| 21 | Medium | Documents processed before a step existed are never reprocessed, so they have no type or facts. | A reprocess command | 1.15 |
+| 22 | Medium | With a missing or bad model key, the owner only sees "Processing failed unexpectedly" after 3 attempts. | Fail at startup, or a clearer message | 1.17 |
+| 23 | Medium | Model rate limits use up a job's 3 attempts. | Wait and retry without counting | 1.17 |
+| 24 | Low | A crash between saving a file and writing its row leaves an unused file on disk. | Cleanup command | 1.16 |
+| 25 | Low | The retry delay (30 s times the attempt number) was added without being in the PRD. | Confirm and record it | Any time |
+
+## Services and privacy
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 26 | High | Nothing stops a real document being uploaded and sent to a free model. The rule that they get made-up documents only is not enforced. | Paid models | 6.4 |
+| 27 | High | The NVIDIA and OpenRouter keys were pasted into a chat session. | Replace both keys | Soon |
+| 28 | Low | The OpenRouter key expires on 2027-01-18, and the reranker needs it. | New key | 4.1 |
+| 29 | Low | LangSmith settings are in `.env`, but nothing passes them to LangChain (PRD C18). | Wire up tracing | 2.11 |

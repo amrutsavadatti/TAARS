@@ -6,11 +6,11 @@ from typing import NamedTuple
 
 import pytest
 from sqlalchemy import create_engine, delete, select, text, update
-from sqlalchemy.exc import InvalidRequestError, ProgrammingError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError, ProgrammingError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.storage.db import create_session_factory, owner_session
-from app.storage.models import Document
+from app.storage.models import Document, Fact, Link
 from tests.conftest import ADMIN_URL, APP_URL, make_owner
 
 
@@ -213,3 +213,57 @@ def test_app_role_cannot_truncate(migrated_db):
     with engine.connect() as connection, pytest.raises(ProgrammingError, match="permission denied"):
         connection.execute(text("TRUNCATE documents"))
     engine.dispose()
+
+
+def new_fact(owner_id: uuid.UUID, document_id: uuid.UUID) -> Fact:
+    return Fact(
+        id=uuid.uuid4(), owner_id=owner_id, document_id=document_id, kind="skill",
+        title="Python", is_current=False, skills=[], source_block=0, source_text="Python",
+    )
+
+
+def new_link(owner_id: uuid.UUID, document_id: uuid.UUID, fact_id=None) -> Link:
+    return Link(
+        owner_id=owner_id, document_id=document_id, fact_id=fact_id,
+        url="https://example.com", text="demo", source_block=0,
+    )
+
+
+def test_facts_and_links_are_private_to_their_owner(owners):
+    async def scenario(sessions):
+        async with owner_session(sessions, owners.sam) as session:
+            document_id = await session.scalar(select(Document.id))
+            fact = new_fact(owners.sam, document_id)
+            session.add(fact)
+            await session.flush()
+            session.add(new_link(owners.sam, document_id, fact.id))
+        async with owner_session(sessions, owners.maya) as session:
+            assert list(await session.scalars(select(Fact))) == []
+            assert list(await session.scalars(select(Link))) == []
+
+    run(scenario)
+
+
+def test_a_fact_or_link_cannot_point_at_another_owners_rows(owners):
+    async def sams_ids(sessions):
+        async with owner_session(sessions, owners.sam) as session:
+            document_id = await session.scalar(select(Document.id))
+            fact = new_fact(owners.sam, document_id)
+            session.add(fact)
+        return document_id, fact.id
+
+    sams_document, sams_fact = run(sams_ids)
+
+    # Written as Maya, so row-level security allows the row itself.
+    async def fact_on_sams_document(sessions):
+        async with owner_session(sessions, owners.maya) as session:
+            session.add(new_fact(owners.maya, sams_document))
+
+    async def link_to_sams_fact(sessions):
+        async with owner_session(sessions, owners.maya) as session:
+            document_id = await session.scalar(select(Document.id))
+            session.add(new_link(owners.maya, document_id, sams_fact))
+
+    for scenario in (fact_on_sams_document, link_to_sams_fact):
+        with pytest.raises(IntegrityError, match="foreign key"):
+            run(scenario)

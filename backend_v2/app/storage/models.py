@@ -9,10 +9,12 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     MetaData,
+    String,
     UniqueConstraint,
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -96,3 +98,68 @@ class IngestionJob(Base):
     # Why it failed, in words the owner can read.
     error: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Fact(Base):
+    """One thing a document says about the owner."""
+
+    __tablename__ = "facts"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('role', 'project', 'skill', 'education', 'achievement')", name="kind"
+        ),
+        # Lets a link refer to a fact of the same owner only.
+        UniqueConstraint("id", "owner_id", name="uq_facts_id_owner_id"),
+        ForeignKeyConstraint(
+            ["document_id", "owner_id"],
+            ["documents.id", "documents.owner_id"],
+            name="fk_facts_document",
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    kind: Mapped[str]
+    title: Mapped[str]
+    organization: Mapped[str | None]
+    # "2021" or "2021-08": only as precise as the document is.
+    start_date: Mapped[str | None]
+    end_date: Mapped[str | None]
+    is_current: Mapped[bool]
+    skills: Mapped[list[str]] = mapped_column(ARRAY(String))
+    summary: Mapped[str | None]
+    # Where it came from: the block's position in the parsed document, and its text.
+    source_block: Mapped[int]
+    source_text: Mapped[str]
+    page: Mapped[int | None]
+
+
+class Link(Base):
+    """A URL found in a document. Code collects these, never the model."""
+
+    __tablename__ = "links"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["document_id", "owner_id"],
+            ["documents.id", "documents.owner_id"],
+            name="fk_links_document",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["fact_id", "owner_id"],
+            ["facts.id", "facts.owner_id"],
+            name="fk_links_fact",
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    fact_id: Mapped[uuid.UUID | None] = mapped_column(index=True)  # what it belongs to
+    url: Mapped[str]
+    text: Mapped[str]
+    source_block: Mapped[int]
+    page: Mapped[int | None]

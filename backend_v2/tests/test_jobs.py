@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 import uuid
 
@@ -13,6 +14,7 @@ from app.storage.db import create_engine as create_async_engine
 from app.storage.db import create_session_factory, owner_session
 from app.storage.models import Document
 from tests.conftest import ADMIN_URL, APP_URL, make_owner
+from tests.fakes import FakeLLM
 
 
 def admin(sql: str, **params) -> list:
@@ -315,3 +317,34 @@ def test_a_file_without_text_fails_with_a_reason(embedded_app, owner):
 
     assert body["error"] == "No text was found in this file."
     assert body["document_type"] is None
+
+
+def test_facts_and_links_are_saved_and_a_rerun_does_not_duplicate_them(
+    embedded_app, owner, monkeypatch
+):
+    reply = json.dumps(
+        {"facts": [{"kind": "project", "title": "Parcel Tracker", "source_block": 0}]}
+    )
+    monkeypatch.setattr(main, "create_llm", lambda settings: FakeLLM("project", reply))
+
+    def rows():
+        return admin(
+            "SELECT f.title, f.source_text, l.url FROM facts f "
+            "JOIN links l ON l.fact_id = f.id WHERE f.owner_id = :owner",
+            owner=owner.owner_id,
+        )
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/v1/documents",
+            headers={"X-API-Key": owner.owner_key},
+            files={"file": ("p.md", b"# Parcel Tracker\n\n[Code](https://example.com/code)")},
+        )
+        wait_for_status(client, owner, response.json()["id"], "done")
+        expected = [("Parcel Tracker", "Parcel Tracker", "https://example.com/code")]
+        assert rows() == expected
+
+        admin("UPDATE ingestion_jobs SET status = 'queued'")
+        wait_for_status(client, owner, response.json()["id"], "done")
+
+    assert rows() == expected
