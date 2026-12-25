@@ -1,7 +1,7 @@
 """The graph's steps.
 
-research_part and write_answer are stand-ins with no model. Later tasks replace
-them; the nodes around them stay.
+write_answer is a stand-in with no model. A later task replaces it; the nodes
+around it stay.
 """
 
 import logging
@@ -10,9 +10,11 @@ from langgraph.runtime import Runtime
 from langgraph.types import Send
 
 from app.graph.analyze import split_into_parts
+from app.graph.research import research_part
 from app.graph.state import (
     ChatContext,
     ChatState,
+    Finding,
     PartResult,
     QuestionPart,
     ResearchInput,
@@ -27,15 +29,10 @@ logger = logging.getLogger(__name__)
 MAX_PARTS = 6
 
 
-async def research_part(part: QuestionPart, context: ChatContext) -> tuple[str, tuple]:
-    """Stand-in: finds nothing. Returns a verdict and the IDs of the evidence."""
-    return "none", ()
-
-
 async def write_answer(parts: list[QuestionPart], results: dict[int, PartResult]) -> str:
     """Stand-in: one line for each part, in the order asked."""
     return "\n".join(
-        f"{part.text} [{results[i].verdict if i in results else 'refused'}]"
+        f"{part.text} [{results[i].finding.verdict if i in results else 'refused'}]"
         for i, part in enumerate(parts)
     )
 
@@ -68,12 +65,12 @@ def fan_out(state: ChatState) -> list[Send] | str:
 
 async def research(branch: ResearchInput, runtime: Runtime[ChatContext]) -> dict:
     try:
-        verdict, evidence = await research_part(branch["part"], runtime.context)
+        finding = await research_part(branch["part"], runtime.context)
     except Exception:
         # One failed branch must not lose the answers to the other parts.
         logger.exception("Research failed for one part of a question")
-        verdict, evidence = "failed", ()
-    return {"results": [PartResult(branch["index"], verdict, evidence)]}
+        finding = Finding("failed")
+    return {"results": [PartResult(branch["index"], finding)]}
 
 
 async def compose(state: ChatState) -> dict:
@@ -82,7 +79,7 @@ async def compose(state: ChatState) -> dict:
 
 
 def overall_status(parts: list[QuestionPart], results: list[PartResult]) -> Status:
-    verdicts = [result.verdict for result in results]
+    verdicts = [result.finding.verdict for result in results]
     if not any(verdict in ("enough", "partial") for verdict in verdicts):
         return "UNANSWERABLE"
     # A refused part has no result, and makes the whole answer partial.
@@ -95,7 +92,7 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     """Citations, links and the gap log are added with the answer itself."""
     results = sorted(state.get("results", []), key=lambda result: result.index)
     status = overall_status(state["parts"], results)
-    evidence = dict.fromkeys(item for result in results for item in result.evidence)
+    evidence = dict.fromkeys(e.id for result in results for e in result.finding.evidence)
     await save_turn(
         runtime.context.sessions,
         runtime.context.owner_id,

@@ -8,11 +8,11 @@ import pytest
 
 from app.graph import nodes
 from app.graph.build import graph
-from app.graph.state import ChatContext, PartResult, QuestionPart
+from app.graph.state import ChatContext, Evidence, Finding, PartResult, QuestionPart
 from app.storage.conversations import load_history
 from app.storage.db import create_engine, create_session_factory
 from tests.conftest import APP_URL, make_owner
-from tests.fakes import FakeLLM
+from tests.fakes import FakeEmbedder, FakeLLM
 
 THREE_PARTS = "What did they build? Are they married? Do they know Rust?"
 
@@ -27,6 +27,16 @@ def split_on_question_marks(monkeypatch):
     monkeypatch.setattr(nodes, "split_into_parts", split)
 
 
+@pytest.fixture(autouse=True)
+def find_nothing(monkeypatch):
+    """Research is tested on its own."""
+
+    async def research(part, context):
+        return Finding("none")
+
+    monkeypatch.setattr(nodes, "research_part", research)
+
+
 @pytest.fixture
 def owner(migrated_db):
     return make_owner("Maya Example")
@@ -38,7 +48,7 @@ def ask(owner, question, session_id="s1") -> tuple[dict, list]:
     async def scenario():
         engine = create_engine(APP_URL)
         sessions = create_session_factory(engine)
-        context = ChatContext(owner_id=owner.owner_id, sessions=sessions, llm=FakeLLM(""))
+        context = ChatContext(owner.owner_id, sessions, FakeLLM(""), FakeEmbedder())
         try:
             output = await graph.ainvoke(
                 {"session_id": session_id, "question": question}, context=context
@@ -64,7 +74,8 @@ def use_research(monkeypatch, verdicts: dict, evidence=None, delays=None):
         outcome = verdicts[part.text]
         if isinstance(outcome, Exception):
             raise outcome
-        return outcome, (evidence or {}).get(part.text, ())
+        ids = (evidence or {}).get(part.text, ())
+        return Finding(outcome, tuple(Evidence(i, "text") for i in ids))
 
     monkeypatch.setattr(nodes, "research_part", research)
 
@@ -76,7 +87,7 @@ def test_a_three_part_question_fans_out_and_joins_again(owner, monkeypatch):
         running.add(part.text)
         await asyncio.sleep(0.05)
         together.append(len(running))
-        return "enough", ()
+        return Finding("enough")
 
     monkeypatch.setattr(nodes, "research_part", research)
     composed = []
@@ -160,7 +171,7 @@ def test_one_failed_branch_does_not_lose_the_others(owner, monkeypatch):
 )
 def test_the_overall_status(scopes, verdicts, status):
     parts = [QuestionPart("p", scope) for scope in scopes]
-    results = [PartResult(n, verdict) for n, verdict in enumerate(verdicts)]
+    results = [PartResult(n, Finding(verdict)) for n, verdict in enumerate(verdicts)]
 
     assert nodes.overall_status(parts, results) == status
 
@@ -197,7 +208,7 @@ def test_the_visitor_cannot_choose_the_owner(owner):
         try:
             await graph.ainvoke(
                 {"session_id": "s1", "question": "Hello?", "owner_id": sam.owner_id},
-                context=ChatContext(owner.owner_id, sessions, FakeLLM("")),
+                context=ChatContext(owner.owner_id, sessions, FakeLLM(""), FakeEmbedder()),
             )
             return (
                 await load_history(sessions, owner.owner_id, "s1"),

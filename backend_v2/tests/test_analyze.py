@@ -16,7 +16,7 @@ from app.storage.conversations import Turn
 from app.storage.db import create_engine, create_session_factory
 from app.storage.owner_settings import OwnerSettings, load_owner_settings, save_owner_settings
 from tests.conftest import APP_URL, make_owner
-from tests.fakes import FakeLLM
+from tests.fakes import FakeEmbedder, FakeLLM
 
 
 def reply(*parts) -> str:
@@ -150,7 +150,7 @@ WORKED_EXAMPLE = reply(
 
 def ask(owner) -> str:
     async def scenario(sessions):
-        context = ChatContext(owner.owner_id, sessions, FakeLLM("", WORKED_EXAMPLE))
+        context = ChatContext(owner.owner_id, sessions, FakeLLM("", WORKED_EXAMPLE), FakeEmbedder())
         output = await graph.ainvoke(
             {"session_id": "s1", "question": "five things?"}, context=context
         )

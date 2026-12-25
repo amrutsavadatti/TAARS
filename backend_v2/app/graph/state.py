@@ -11,6 +11,7 @@ from typing import Annotated, Literal, TypedDict
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.embeddings import Embedder
 from app.llm import LLMClient
 from app.storage.conversations import Status, Turn
 from app.storage.owner_settings import OwnerSettings
@@ -33,6 +34,7 @@ class ChatContext:
     owner_id: uuid.UUID  # from the API key, never from the visitor or a model
     sessions: async_sessionmaker[AsyncSession]
     llm: LLMClient
+    embedder: Embedder
 
 
 @dataclass(frozen=True)
@@ -48,10 +50,24 @@ def is_researched(part: QuestionPart, *, answer_logistics: bool) -> bool:
 
 
 @dataclass(frozen=True)
+class Evidence:
+    id: uuid.UUID  # of a chunk, fact or link
+    text: str
+
+
+@dataclass(frozen=True)
+class Finding:
+    """What research concluded about one part."""
+
+    verdict: Verdict
+    evidence: tuple[Evidence, ...] = ()
+    notes: tuple[str, ...] = ()  # what code worked out, such as a length of time
+
+
+@dataclass(frozen=True)
 class PartResult:
     index: int  # the part's position, since branches can finish in any order
-    verdict: Verdict
-    evidence: tuple[uuid.UUID, ...] = ()
+    finding: Finding
 
 
 @dataclass(frozen=True)

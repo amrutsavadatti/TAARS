@@ -36,6 +36,14 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Research (2.6)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 59 | High | Code checks that cited evidence exists, not that it supports the answer. The verdict is the model's word. | Eval cases for unsupported claims | 3.3 |
+| 60 | Medium | A part took up to 11 seconds on the free model, before any answer text. | Measure, then a smaller model or fewer calls | 4.x |
+| 61 | Medium | A reply with no readable verdict marks the part failed, even if the tools found good evidence. | Retry once, if evals show it happens | 3.3 |
+| 62 | Medium | Document text reaches the model as tool results, so a document could try to steer the verdict. | Injection cases in the evals | 3.2 |
+
 ## Analyze and scope (2.5)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|

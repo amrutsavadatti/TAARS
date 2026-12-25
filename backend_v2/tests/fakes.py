@@ -6,7 +6,8 @@ from app.storage.models import EMBEDDING_DIMENSIONS
 class FakeLLM:
     """Records what it was asked. Plain requests get `reply`, JSON requests `json_reply`."""
 
-    def __init__(self, reply: str, json_reply: str = '{"facts": []}') -> None:
+    def __init__(self, reply: str, json_reply: str = '{"facts": []}', chat=None) -> None:
+        self.chat = chat
         self.reply = reply
         self.json_reply = json_reply
         self.calls: list[tuple[str, str]] = []

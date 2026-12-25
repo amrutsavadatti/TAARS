@@ -1,12 +1,13 @@
 """Text embeddings, behind a small interface so the provider can be swapped or faked."""
 
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from langchain_openai import OpenAIEmbeddings
 
 from app.config import Settings
 
 
+@runtime_checkable  # tool signatures are validated against it
 class Embedder(Protocol):
     async def embed(self, texts: list[str]) -> list[list[float]]:
         """One vector for each text, in the same order."""

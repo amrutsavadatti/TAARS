@@ -1,13 +1,18 @@
 """The language model, behind a small interface so it can be swapped or faked."""
 
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
+from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
 from app.config import Settings
 
 
+@runtime_checkable  # tool signatures are validated against it
 class LLMClient(Protocol):
+    # The LangChain model, for the research step's tool loop. None without a key.
+    chat: BaseChatModel | None
+
     async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
         """One reply to one message. With a schema, the reply should be JSON matching it."""
 
