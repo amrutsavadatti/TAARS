@@ -370,7 +370,7 @@ The first graph can ship without either change.
   - The owner setting lasts for one transaction only, so it can't leak through pooled connections.
   - Two lookups happen before the owner is known: finding a key and claiming a job. They use narrow, separate access that can't read owner content.
 - **Two kinds of access:** the widget key is visible to anyone viewing the page, so it permits chat only. Domain restrictions deter casual reuse but can be faked outside a browser, so rate limits still matter. Owner endpoints use a secret per-owner key, stored hashed, until real login arrives in milestone 6. v1 accepts any non-empty key everywhere, which v2 must not copy.
-- **Spending limits:** rate limits per visitor plus a daily cap per owner. v1's limiter allows all traffic when Valkey is down; v2 needs a fallback limit.
+- **Spending limits:** rate limits per visitor plus a daily cap per owner. v1's limiter allows all traffic when Valkey is down; v2 needs a fallback limit. The visitor limit is 30 questions a day per IP address and per session, for each owner; counts are also held in memory for when Valkey is down. v2 captures no emails, and tells the widget to hide that form.
 - **Untrusted text:** documents and visitor messages are treated as data, not instructions. The answer flow's tools are read-only.
 - **Review gate:** unapproved content is excluded in the search query itself, not just hidden in the UI.
 - **Visitor privacy:** conversations may include names, emails and job details. Set retention and notice (O5) before launch.
@@ -491,3 +491,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | In `compose`, refusals, gaps and failures are worded by code, after the model's text (section 5) |
 | 2026-12-25 | Sources carry no quoted text; a popup showing only the cited section is task 2.9b. Citation markers stay visible (section 8) |
 | 2026-12-25 | Added the sources endpoint; turns record which items were cited (section 8) |
+| 2026-12-25 | Visitor limit set at 30 a day; the limit screen has no email form (section 9) |

@@ -34,6 +34,12 @@ def no_job_loop(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_shared_valkey(monkeypatch):
+    """Nothing listens here, so the app counts in memory and leaves no keys behind."""
+    monkeypatch.setattr(main.settings, "valkey_url", "redis://localhost:1/0")
+
+
+@pytest.fixture(autouse=True)
 def no_real_models(monkeypatch):
     """The app gets fake models, so no test can call a real one."""
     monkeypatch.setattr(main, "create_llm", lambda settings: FakeLLM("notes"))

@@ -24,6 +24,8 @@ export interface GatePayload {
   message?: string;
   /** Cal.com booking URL */
   cal_url?: string;
+  /** False if the server has nowhere to send a visitor's email */
+  lead_capture?: boolean;
   /** Owner contact email */
   contact_email?: string;
   /** Questions answered so far (for identity_gate) */

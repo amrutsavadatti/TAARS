@@ -36,6 +36,15 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Rate limits (2.10)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 82 | High | No cap per owner, so many addresses can still run up a large bill. | Daily spending cap | 6.2 |
+| 83 | High | Behind a proxy, every visitor has the proxy's address and they would share one limit of 30. | Set uvicorn's trusted proxy addresses when deploying | Before deploying |
+| 84 | Low | People behind one office or mobile network share a limit. | Raise the limit if it happens | Later |
+| 85 | Low | In-memory counts are per API process and reset on restart, which only matters while Valkey is down. | Fine for one process | 6.1 |
+| 86 | Low | While Valkey is down, a warning is logged for every question. | Log it once a minute | Later |
+
 ## Source popup (2.9b)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
@@ -46,7 +55,6 @@ When one is resolved, delete its row. Git keeps the history.
 ## Chat endpoint (2.9)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
-| 74 | High | No rate limit yet, so anyone with the widget key can run up model costs. | Per-visitor limits | 2.10 |
 | 75 | Medium | The widget sends the question, session ID and key in the URL, so server and proxy access logs record what visitors asked. | Keep queries out of logs; move the widget to POST | 6.x |
 | 76 | Medium | v1's widget sends a visitor's name and email after its identity form. v2 ignores them and keeps no leads. | Decide whether v2 needs lead capture | Before switching over |
 | 77 | Low | A visitor who closes the chat mid-answer leaves no saved turn. | Save what was written | Later |

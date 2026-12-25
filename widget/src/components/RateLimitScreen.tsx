@@ -62,7 +62,7 @@ export function RateLimitScreen({ payload, onEmailSubmit }: Props) {
         )}
 
         {/* Email lead capture */}
-        {status === "success" ? (
+        {payload.lead_capture === false ? null : status === "success" ? (
           <p className="ratelimit-success">
             ✅ Got it! We'll be in touch soon.
           </p>

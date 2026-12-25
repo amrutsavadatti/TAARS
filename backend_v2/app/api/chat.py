@@ -5,6 +5,8 @@
     event: answer_sources              the cited sources with their URLs
     data: [DONE]
 
+A visitor over the daily limit gets "event: rate_limit" in place of an answer.
+
 A source the answer cited can then be opened, to show the passage behind it.
 """
 
@@ -41,6 +43,14 @@ def _event(name: str, payload: Any) -> str:
 
 
 DONE = "data: [DONE]\n\n"
+
+LIMIT_MESSAGE = "You've reached today's question limit. Please come back tomorrow."
+
+
+async def _over_limit() -> AsyncIterator[str]:
+    # There is nowhere to send a visitor's email, so the widget shouldn't ask.
+    yield _event("rate_limit", {"message": LIMIT_MESSAGE, "lead_capture": False})
+    yield DONE
 
 
 def _metadata(output: dict) -> dict:
@@ -109,8 +119,11 @@ async def stream(
     session_id = session_id or str(uuid.uuid4())
     state = request.app.state
     context = ChatContext(owner_id, state.sessions, state.llm, state.embedder)
+    # Behind a proxy this is the proxy, unless uvicorn is told to trust it.
+    address = request.client.host if request.client else "unknown"
+    allowed = await state.rate_limiter.allow(owner_id, address, session_id)
     return StreamingResponse(
-        _answer(context, session_id, q.strip()),
+        _answer(context, session_id, q.strip()) if allowed else _over_limit(),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
