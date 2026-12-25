@@ -9,6 +9,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Send
 
 from app.graph.analyze import split_into_parts
+from app.graph.clean import Cleaner
 from app.graph.compose import number_sources, write_answer
 from app.graph.research import research_part
 from app.graph.state import (
@@ -103,9 +104,9 @@ async def cited_sources(state: ChatState, context: ChatContext) -> list[Source]:
     ids = [item.id for item in cited.values()]
     found = await describe_sources(context.sessions, context.owner_id, ids)
     return [
-        Source(label, item.id, title, url)
+        Source(label, item.id, kind, title, url)
         for label, item in cited.items()
-        for title, url in found.get(item.id, [])
+        for kind, title, url in found.get(item.id, [])
     ]
 
 
@@ -116,12 +117,18 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     status = overall_status(state["parts"], results)
     evidence = dict.fromkeys(e.id for result in results for e in result.finding.evidence)
     sources = await cited_sources(state, runtime.context)
-    await save_turn(
-        sessions,
-        owner_id,
-        state["session_id"],
-        Turn(state["question"], state["answer"], status, tuple(evidence)),
-    )
-    gaps = [state["parts"][r.index].text for r in results if r.finding.verdict == "none"]
-    await save_gaps(sessions, owner_id, gaps)
-    return {"status": status, "sources": sources}
+    researched = {result.index: result.finding.verdict for result in results}
+    unanswered = [
+        part.text for i, part in enumerate(state["parts"]) if researched.get(i) != "enough"
+    ]
+    # The visitor already has the answer, so failing to record it is only logged.
+    try:
+        turn = Turn(state["question"], state["answer"], status, tuple(evidence))
+        await save_turn(sessions, owner_id, state["session_id"], turn)
+        gaps = [state["parts"][r.index].text for r in results if r.finding.verdict == "none"]
+        await save_gaps(sessions, owner_id, gaps)
+    except Exception:
+        logger.exception("Couldn't save a turn for owner %s", owner_id)
+    cleaner = Cleaner(set(), set())  # these are the visitor's words
+    unanswered = [cleaner.feed(text) + cleaner.flush() for text in unanswered]
+    return {"status": status, "sources": sources, "unanswered": unanswered}

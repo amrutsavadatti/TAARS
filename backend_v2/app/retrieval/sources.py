@@ -19,15 +19,15 @@ async def approved_urls(
 
 async def describe_sources(
     sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, ids: list[uuid.UUID]
-) -> dict[uuid.UUID, list[tuple[str, str | None]]]:
-    """(title, url) pairs for each ID that is a live item of this owner.
+) -> dict[uuid.UUID, list[tuple[str, str, str | None]]]:
+    """(type, title, url) for each ID that is a live item of this owner.
 
     A fact gets its own links. owner_id must come from the API key.
     """
-    found: dict[uuid.UUID, list[tuple[str, str | None]]] = {}
+    found: dict[uuid.UUID, list[tuple[str, str, str | None]]] = {}
     async with owner_session(sessions, owner_id) as session:
         for link in await session.scalars(live_links(owner_id).where(Link.id.in_(ids))):
-            found[link.id] = [(link_title(link), link.url)]
+            found[link.id] = [("link", link_title(link), link.url)]
 
         fact_links: dict[uuid.UUID, dict[str, None]] = {}
         for link in await session.scalars(
@@ -36,8 +36,8 @@ async def describe_sources(
             fact_links.setdefault(link.fact_id, {})[link.url] = None
         for fact in await session.scalars(live_facts(owner_id).where(Fact.id.in_(ids))):
             title = f"{fact.title} at {fact.organization}" if fact.organization else fact.title
-            found[fact.id] = [(title, url) for url in fact_links.get(fact.id, [None])]
+            found[fact.id] = [("fact", title, url) for url in fact_links.get(fact.id, [None])]
 
         for chunk in await session.scalars(live_chunks(owner_id).where(StoredChunk.id.in_(ids))):
-            found[chunk.id] = [(chunk.context, None)]
+            found[chunk.id] = [("chunk", chunk.context, None)]
     return found

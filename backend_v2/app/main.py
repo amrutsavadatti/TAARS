@@ -5,8 +5,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import documents, review
+from app.api import chat, documents, review
 from app.api import settings as settings_api
 from app.config import Settings
 from app.embeddings import create_embedder
@@ -28,10 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.max_upload_bytes = settings.max_upload_bytes
     # Needed with or without the job loop: edited text is embedded by the API.
     app.state.embedder = create_embedder(settings)
+    app.state.llm = llm = create_llm(settings)
 
     job_loop = None
     if settings.ingestion_mode == "embedded":
-        llm = create_llm(settings)
 
         async def process(job: Job) -> None:
             await pipeline.process_document(
@@ -56,6 +57,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
+# The widget runs on the owner's own site. Only simple GETs are allowed from a
+# browser elsewhere: no owner key header, and no changes.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
+app.include_router(chat.router)
 app.include_router(documents.router)
 app.include_router(review.router)
 app.include_router(settings_api.router)

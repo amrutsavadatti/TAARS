@@ -76,6 +76,7 @@ class Source:
 
     label: str  # as written in the answer, such as "S1"
     id: uuid.UUID
+    type: str  # "chunk", "fact" or "link"
     title: str
     url: str | None
 
@@ -89,6 +90,7 @@ class ChatOutput(TypedDict):
     answer: str
     sources: list[Source]
     status: Status
+    unanswered: list[str]  # the parts not fully answered
 
 
 class ChatState(ChatInput, ChatOutput):

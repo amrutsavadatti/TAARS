@@ -342,7 +342,8 @@ v2 keeps the events the widget already handles: JSON-encoded tokens, `answer_met
 `answer_metadata` must keep its current fields, including `snapshot_version` and `knowledge_backend`.
 
 ### Widget changes needed later
-- **Clickable links:** it currently shows a source's title and quote but has no URL field.
+- **Clickable sources:** it currently shows a source's title and quote but has no URL field. Clicking a source will open a popup showing only that section of the extracted text, highlighted; a link source opens its URL (task 2.9b). Until then sources are sent with an empty quote.
+- **Source labels:** `[S1]` markers stay in the answer, and each source title starts with its marker.
 - **Job descriptions:** it uses `EventSource`, which only sends GET requests. Pasting a long description needs a `fetch`-based stream.
 
 The first graph can ship without either change.
@@ -487,3 +488,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Confirmed logistics answers are off until the owner opts in (P6 → C26) |
 | 2026-12-25 | Defined question types (section 5), added owner settings to the state and the settings endpoints (sections 5 and 8) |
 | 2026-12-25 | In `compose`, refusals, gaps and failures are worded by code, after the model's text (section 5) |
+| 2026-12-25 | Sources carry no quoted text; a popup showing only the cited section is task 2.9b. Citation markers stay visible (section 8) |

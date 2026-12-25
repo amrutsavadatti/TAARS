@@ -36,12 +36,20 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Chat endpoint (2.9)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 74 | High | No rate limit yet, so anyone with the widget key can run up model costs. | Per-visitor limits | 2.10 |
+| 75 | Medium | The widget sends the question, session ID and key in the URL, so server and proxy access logs record what visitors asked. | Keep queries out of logs; move the widget to POST | 6.x |
+| 76 | Medium | v1's widget sends a visitor's name and email after its identity form. v2 ignores them and keeps no leads. | Decide whether v2 needs lead capture | Before switching over |
+| 77 | Low | A visitor who closes the chat mid-answer leaves no saved turn. | Save what was written | Later |
+| 78 | Medium | In a live check, "how old are they?" after a project question was rewritten as asking the project's age. It was still declined. | Tell analyze that "they" means the owner unless the message says otherwise; add to the evals | 3.2 |
+
 ## Citations and links (2.8)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 67 | Medium | Email addresses and phone numbers in an answer are kept out by the prompt only. | Strip them like links, unless the owner allows contact details | 5.x |
 | 68 | Low | A made-up bare domain ending in something like .io or .ai is let through, so that names such as socket.io survive. It isn't clickable. | Revisit if evals show it | 3.3 |
-| 69 | Medium | The current widget shows citation markers such as [S1] as plain text, with no link. | Widget change, or hide markers for it | 2.9 |
 | 70 | Low | A source from a passage is titled with its document and headings, which visitors will see. | Friendlier titles | 2.9 |
 | 71 | Low | When an address is stripped from a gap sentence, what's left can read oddly, such as "Is their code at?". | Reword gap sentences that lost text | 5.x |
 | 72 | Medium | The gap log has no size limit and repeats aren't grouped. Nothing shows it to the owner yet. | Grouped gap report | 5.x |
@@ -51,7 +59,6 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 63 | High | Nothing checks the written sentences against the evidence. In one live run the model said a side project was built at an employer. A prompt rule fixed that case only. | Eval cases for misattribution and overstatement | 3.3 |
-| 64 | Medium | If the model fails while writing, the run fails after some text may already have been sent, and the turn isn't saved. | End the stream with an error message | 2.9 |
 | 65 | Low | Code-written sentences come after the model's text, not in the order asked, and are always in English. | Revisit after trying it in the widget | 2.9 |
 
 ## Research (2.6)
@@ -66,14 +73,12 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 55 | High | The model's label is the only thing that keeps protected questions out. It was right on a handful of made-up ones, against a target of 100%. | Eval set of protected and manipulation questions | 3.2 |
-| 56 | High | A question's length is not limited, so one visitor can cause large model costs. | Limit at the chat endpoint | 2.9 |
 | 57 | Medium | If the model leaves out part of a question, nothing notices. | Eval compound questions | 3.2 |
 | 58 | Low | Career questions that mention a sensitive subject may be declined, such as "Did they study religion or politics?" | Add to the evals before changing the prompt | 3.2 |
 
 ## Answer graph (2.4)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
-| 54 | Medium | If saving the turn fails, the whole run fails, even after the answer is written. With streaming the visitor would already have seen it. | Log the failure and return the answer | 2.9 |
 
 ## Conversations (2.3)
 | # | Priority | Concern | Possible fix | When |
