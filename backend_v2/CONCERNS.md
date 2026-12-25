@@ -36,11 +36,18 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 2.3 |
 
+## Search (2.1)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 43 | Medium | Meaning alone ranks short chunks poorly. "Have they ever managed people?" put "Led a team of four" third, behind an unrelated job. | Reranker | 4.1 |
+| 44 | Medium | A resume entry's job title and employer are in the chunk's context, not its text, so the model embeds them only as a prefix. | Test whether repeating them helps | 4.3 |
+| 45 | Low | Search always returns something, even for a question nothing answers. The next step must judge whether it is relevant. | Research step judges evidence | 2.6 |
+
 ## Index (1.14)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 33 | Medium | Chunks don't record which model made their vector. Changing to another model of the same size would silently mix vectors that can't be compared. | Store the model name, and search only matching chunks | Before changing models |
-| 34 | Medium | Keyword search uses English word rules and handles names such as `C++` and `C#` poorly. | Exact skill matching with aliases (PRD section 5) | 2.1 |
+| 34 | Medium | Keyword search uses English word rules and handles names such as `C++` and `C#` poorly. | Exact skill matching with aliases (PRD section 5) | 2.2 |
 | 35 | Low | A retry after a late failure calls every model again, including embeddings. | Save each step's result | 6.5 |
 
 ## Chunking (1.12)
@@ -74,6 +81,5 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 26 | High | Nothing stops a real document being uploaded and sent to a free model. The rule that they get made-up documents only is not enforced. | Paid models | 6.4 |
-| 27 | High | The NVIDIA, OpenRouter and OpenAI keys were pasted into a chat session. The OpenAI key can spend money. | Replace all three, and set a spending limit on the OpenAI project | Soon |
 | 28 | Low | The OpenRouter key expires on 2027-01-18, and the reranker needs it. | New key | 4.1 |
 | 29 | Low | LangSmith settings are in `.env`, but nothing passes them to LangChain (PRD C18). | Wire up tracing | 2.11 |

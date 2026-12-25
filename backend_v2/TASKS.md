@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 2.1
+**Next task:** 2.2
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -67,7 +67,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 
 | | Task | What gets built | Done when |
 |---|---|---|---|
-| [ ] | **2.1 Hybrid search** | Vector and keyword search merged by rank; a debug command | The command shows each result with both ranks |
+| [x] | **2.1 Hybrid search** | Vector and keyword search merged by rank; a debug command | The command shows each result with both ranks |
 | [ ] | **2.2 Other lookups** | Facts, experience, section and link functions | Each works without an LLM and stays within one owner |
 | [ ] | **2.3 Conversations** | `conversations` and `messages` tables; load and save turns | Recent turns load in the right order |
 | [ ] | **2.4 Graph skeleton** | State, nodes and branches using placeholder logic | A three-part question fans out and joins again |
