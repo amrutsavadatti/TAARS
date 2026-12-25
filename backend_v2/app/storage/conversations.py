@@ -1,0 +1,92 @@
+"""Saving and loading a visitor's chat turns.
+
+owner_id must come from the API key. session_id comes from the visitor, and
+only finds conversations belonging to that owner.
+"""
+
+import uuid
+from dataclasses import dataclass
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.storage.db import owner_session
+from app.storage.models import Conversation, Message
+
+Status = Literal["SUPPORTED", "PARTIAL", "UNANSWERABLE"]
+# Enough to follow "tell me more about that" without a long prompt.
+RECENT_TURNS = 6
+MAX_SESSION_ID_LENGTH = 200
+
+
+@dataclass(frozen=True)
+class Turn:
+    question: str
+    answer: str
+    status: Status
+    evidence: tuple[uuid.UUID, ...]
+
+
+def _check(session_id: str) -> None:
+    if not 0 < len(session_id) <= MAX_SESSION_ID_LENGTH:
+        raise ValueError("session_id must be 1 to 200 characters")
+
+
+async def save_turn(
+    sessions: async_sessionmaker[AsyncSession],
+    owner_id: uuid.UUID,
+    session_id: str,
+    turn: Turn,
+) -> None:
+    """Add a turn, starting the conversation if this is its first."""
+    _check(session_id)
+    async with owner_session(sessions, owner_id) as session:
+        # Does nothing if it exists, so two first turns at once don't collide.
+        await session.execute(
+            insert(Conversation)
+            .values(owner_id=owner_id, session_id=session_id)
+            .on_conflict_do_nothing(index_elements=["owner_id", "session_id"])
+        )
+        conversation_id = await session.scalar(
+            select(Conversation.id).where(
+                Conversation.owner_id == owner_id, Conversation.session_id == session_id
+            )
+        )
+        session.add(
+            Message(
+                owner_id=owner_id,
+                conversation_id=conversation_id,
+                question=turn.question,
+                answer=turn.answer,
+                status=turn.status,
+                evidence=list(turn.evidence),
+            )
+        )
+
+
+async def load_history(
+    sessions: async_sessionmaker[AsyncSession],
+    owner_id: uuid.UUID,
+    session_id: str,
+    limit: int = RECENT_TURNS,
+) -> list[Turn]:
+    """The most recent turns, oldest of them first."""
+    _check(session_id)
+    async with owner_session(sessions, owner_id) as session:
+        messages = await session.scalars(
+            select(Message)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.owner_id == owner_id,
+                Conversation.owner_id == owner_id,
+                Conversation.session_id == session_id,
+            )
+            .order_by(Message.number.desc())
+            .limit(limit)
+        )
+        newest_first = [
+            Turn(m.question, m.answer, m.status, tuple(m.evidence)) for m in messages
+        ]
+    return newest_first[::-1]

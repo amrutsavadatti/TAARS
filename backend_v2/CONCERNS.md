@@ -34,7 +34,14 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
-| 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 2.3 |
+| 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
+
+## Conversations (2.3)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 50 | High | Anyone with the public widget key who learns another visitor's session ID gets that conversation as history. | Server-issued, signed session IDs | 6.2 |
+| 51 | High | Visitor questions are kept with no time limit and no notice to visitors (PRD O5). | Retention and notice | 6.3 |
+| 52 | Medium | Past answers are replayed as history, so text the owner has since excluded or deleted can reappear in that conversation. | Drop turns whose evidence is no longer live | 2.8 |
 
 ## Lookups (2.2)
 | # | Priority | Concern | Possible fix | When |

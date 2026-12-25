@@ -4,15 +4,18 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     MetaData,
     String,
     UniqueConstraint,
+    Uuid,
     false,
     func,
     text,
@@ -221,3 +224,47 @@ class StoredChunk(Base):
         TSVECTOR,
         Computed("to_tsvector('english'::regconfig, context || ' ' || content)", persisted=True),
     )
+
+
+class Conversation(Base):
+    """One visitor's chat with one owner's assistant."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "session_id", name="uq_conversations_owner_id_session_id"),
+        UniqueConstraint("id", "owner_id", name="uq_conversations_id_owner_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("owners.id", ondelete="CASCADE"))
+    # Chosen by the visitor's browser, so it is only unique within an owner.
+    session_id: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Message(Base):
+    """One turn: what the visitor asked and what was answered."""
+
+    __tablename__ = "messages"
+    __table_args__ = (
+        CheckConstraint("status IN ('SUPPORTED', 'PARTIAL', 'UNANSWERABLE')", name="status"),
+        ForeignKeyConstraint(
+            ["conversation_id", "owner_id"],
+            ["conversations.id", "conversations.owner_id"],
+            name="fk_messages_conversation",
+            ondelete="CASCADE",
+        ),
+        Index("ix_messages_conversation_id_number", "conversation_id", "number"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    conversation_id: Mapped[uuid.UUID]
+    # The order turns were saved in. Times can be equal; these can't.
+    number: Mapped[int] = mapped_column(BigInteger, Identity())
+    question: Mapped[str]
+    answer: Mapped[str]
+    status: Mapped[str]
+    # IDs of the chunks, facts and links the answer used.
+    evidence: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
