@@ -1,12 +1,14 @@
 """The FastAPI application."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
 from app.api import documents
 from app.config import Settings
+from app.ingestion import pipeline, runner
 from app.storage.db import create_engine, create_session_factory
 from app.storage.files import LocalFileStorage
 
@@ -20,7 +22,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.sessions = create_session_factory(engine)
     app.state.storage = LocalFileStorage(settings.upload_dir)
     app.state.max_upload_bytes = settings.max_upload_bytes
+
+    job_loop = None
+    if settings.ingestion_mode == "embedded":
+        job_loop = asyncio.create_task(
+            runner.run_forever(
+                app.state.sessions,
+                pipeline.process_document,
+                poll_seconds=settings.ingestion_poll_seconds,
+                retry_seconds=settings.ingestion_retry_seconds,
+            )
+        )
     yield
+    if job_loop:
+        # A job cut off here is queued again at the next start.
+        job_loop.cancel()
+        with suppress(asyncio.CancelledError):
+            await job_loop
     await engine.dispose()
 
 

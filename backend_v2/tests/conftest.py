@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 
+from app import main
 from app.keys import NewOwner, create_owner
 from app.storage.db import create_engine as create_async_engine
 from app.storage.db import create_session_factory
@@ -20,6 +21,15 @@ TEST_DB = "taars_v2_test"
 ADMIN_SERVER_URL = f"postgresql+psycopg://taars_admin:taars_admin@{SERVER}/postgres"
 ADMIN_URL = f"postgresql+psycopg://taars_admin:taars_admin@{SERVER}/{TEST_DB}"
 APP_URL = f"postgresql+psycopg://taars_app:taars_app@{SERVER}/{TEST_DB}"
+
+
+@pytest.fixture(autouse=True)
+def no_job_loop(monkeypatch):
+    """Tests that start the app must not process jobs unless they ask to.
+
+    Without this, a test would work through the development database's queue.
+    """
+    monkeypatch.setattr(main.settings, "ingestion_mode", "external")
 
 
 @pytest.fixture(scope="session")

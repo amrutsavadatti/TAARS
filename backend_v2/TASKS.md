@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 1.7
+**Next task:** 1.8
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -34,7 +34,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 |---|---|---|---|
 | [x] | **1.5 File storage** | `save / open / delete` interface with a local disk version | Files land in the owner's folder; unsafe filenames can't escape it |
 | [x] | **1.6 Upload API** | Upload, list and detail endpoints; type, size and duplicate checks; creates a job | An upload returns "queued"; a repeat upload is recognized |
-| [ ] | **1.7 Job runner** | Claim, complete, fail and retry; loop inside the API; placeholder pipeline | A job runs to completion, retries on failure and survives a restart |
+| [x] | **1.7 Job runner** | Claim, complete, fail and retry; loop inside the API; placeholder pipeline | A job runs to completion, retries on failure and survives a restart |
 
 ### Reading documents
 | | Task | What gets built | Done when |

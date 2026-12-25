@@ -44,6 +44,7 @@ class DocumentOut(BaseModel):
     filename: str
     size_bytes: int
     status: str
+    error: str | None  # set when processing has failed
     created_at: datetime
 
 
@@ -51,12 +52,13 @@ class UploadOut(DocumentOut):
     duplicate: bool
 
 
-def _out(document: Document, status: str) -> DocumentOut:
+def _out(document: Document, job: queue.JobStatus) -> DocumentOut:
     return DocumentOut(
         id=document.id,
         filename=document.filename,
         size_bytes=document.size_bytes,
-        status=status,
+        status=job.status,
+        error=job.error,
         created_at=document.created_at,
     )
 
@@ -139,7 +141,8 @@ async def upload_document(request: Request, response: Response, owner_id: OwnerI
                 return existing
         raise
 
-    return UploadOut(**_out(document, "queued").model_dump(), duplicate=False)
+    queued = queue.JobStatus("queued", None)
+    return UploadOut(**_out(document, queued).model_dump(), duplicate=False)
 
 
 @router.get("")

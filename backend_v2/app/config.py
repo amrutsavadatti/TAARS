@@ -1,6 +1,7 @@
 """Settings for backend v2, read from the environment and backend_v2/.env."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -26,3 +27,10 @@ class Settings(BaseSettings):
     # Where original uploads are kept on local disk.
     upload_dir: Path = BACKEND_DIR / "data" / "uploads"
     max_upload_bytes: int = 10 * 1024 * 1024
+
+    # "embedded": the API runs the job loop, so run exactly one API process.
+    # "external": the API only creates jobs. Separate workers aren't built yet.
+    ingestion_mode: Literal["embedded", "external"] = "embedded"
+    ingestion_poll_seconds: float = 1.0
+    # The wait before a retry, multiplied by the number of attempts so far.
+    ingestion_retry_seconds: float = 30.0
