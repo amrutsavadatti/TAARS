@@ -1,8 +1,20 @@
 # TAARS Agent Notes
 
-The current system is a profile-grounded portfolio assistant. Work on the canonical profile, published snapshots, and `profile_index_chunks` retrieval path unless a task explicitly says otherwise.
+There are two backends:
 
-## Active Path
+- `backend/` (v1): the current working system. The rules below apply to it.
+- `backend_v2/`: a new LangGraph backend, in planning. See "Backend v2".
+
+The v1 system is a profile-grounded portfolio assistant. Work on the canonical profile, published snapshots, and `profile_index_chunks` retrieval path unless a task explicitly says otherwise.
+
+## Backend v2
+
+- `backend_v2/PRD.md` is the source of truth. Read it before working in `backend_v2/`, and record decision changes in its section 2 and change log.
+- Document upload, chunking and vector retrieval are intended here. The "Removed Path" section does not apply to `backend_v2/`.
+- Keep v2 separate: do not import from `backend/`. Copy and adapt code instead. Leave v1 working.
+- Manage v2 dependencies with uv, separately from the root `requirements.txt`.
+
+## Active Path (v1)
 
 ```text
 Visitor chat
@@ -13,9 +25,9 @@ Visitor chat
   -> backend/core/llm_client.py
 ```
 
-## Removed Path
+## Removed Path (v1 only)
 
-The old document-upload vector-store implementation has been removed. Do not tune, restore, or build against:
+The old document-upload vector-store implementation has been removed from `backend/`. In v1, do not tune, restore, or build against:
 
 - `/api/v1/ingest`
 - `/api/v1/documents`

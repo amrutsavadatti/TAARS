@@ -1,0 +1,131 @@
+# TAARS Backend v2: Tasks
+
+Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
+
+**Next task:** 1.1
+
+## How we work
+1. Do **one task**, then stop for review.
+2. Each task ends with passing tests and a short summary: what changed, which files to read first, and how to try it.
+3. The next task starts only after you approve.
+4. If a task grows past roughly 300 lines of non-test code, split it.
+5. Add a dependency only in the task that first needs it.
+6. If a decision changes, update the PRD first, then this file.
+
+**Status:** `[ ]` to do · `[~]` ready for your review · `[x]` approved
+
+Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refined once we've learned from the earlier work.
+
+---
+
+## Milestone 1: Ingestion
+**Result:** upload a made-up resume, approve it, and see its chunks, facts and links stored for the right owner only.
+
+### Foundation
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **1.1 Project skeleton** | uv project, settings, FastAPI app with `/health`, pytest | App starts, `/health` responds, one test passes |
+| [ ] | **1.2 Database** | Separate v2 database in the existing Postgres, connection code, migrations, `owners` table | One command creates the schema from nothing |
+| [ ] | **1.3 Owner keys** | `api_keys` table with hashed keys; a public chat key and a secret owner key; command to create an owner | Each key resolves to its owner; a chat key is rejected on owner endpoints |
+| [ ] | **1.4 Tenant isolation** | `documents` table, row-level security, a database session tied to one owner | With no filter in the query, Maya still can't see Sam's rows |
+
+### Upload and jobs
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **1.5 File storage** | `save / open / delete` interface with a local disk version | Files land in the owner's folder; unsafe filenames can't escape it |
+| [ ] | **1.6 Upload API** | Upload, list and detail endpoints; type, size and duplicate checks; creates a job | An upload returns "queued"; a repeat upload is recognized |
+| [ ] | **1.7 Job runner** | Claim, complete, fail and retry; loop inside the API; placeholder pipeline | A job runs to completion, retries on failure and survives a restart |
+
+### Reading documents
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **1.8 Markdown and text parsers** | The shared block format, and the two simplest parsers | Headings, lists, code and links are kept in order |
+| [ ] | **1.9 DOCX parser** | Word documents to blocks, including hyperlinks | A sample file gives the expected blocks |
+| [ ] | **1.10 PDF parser** | Inferred headings, page numbers, embedded hyperlinks | A sample resume gives sensible sections; a scanned PDF fails with a clear message |
+
+### Understanding documents
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **1.11 LLM client and classifier** | Swappable LLM client (NVIDIA, plus a fake for tests); document type label | Sample documents get the right label |
+| [ ] | **1.12 Chunker** | Splitting by type and structure, with context prefixes; no LLM | Sample documents split where a person would expect |
+| [ ] | **1.13 Facts and links** | `facts` and `links` tables; extraction with a source for each item | Facts from a sample resume point back to the right text |
+| [ ] | **1.14 Embeddings and index** | `chunks` table, OpenAI embeddings (plus a fake), keyword index | Chunks are stored; running it twice creates no duplicates |
+
+### Going live
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **1.15 Review and approve** | View, edit, exclude and approve extracted content; edited text is re-embedded | Content becomes live only after approval |
+| [ ] | **1.16 Versions and deletion** | Replace a document safely; delete it with everything it produced | The old version stays live until the new one is approved; deletion leaves nothing behind |
+| [ ] | **1.17 Milestone check** | One script running the whole flow for two made-up owners | Everything works with real models, and isolation holds |
+
+---
+
+## Milestone 2: Basic answers
+**Result:** the PRD's worked example (section 5) works in the real widget.
+
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **2.1 Hybrid search** | Vector and keyword search merged by rank; a debug command | The command shows each result with both ranks |
+| [ ] | **2.2 Other lookups** | Facts, experience, section and link functions | Each works without an LLM and stays within one owner |
+| [ ] | **2.3 Conversations** | `conversations` and `messages` tables; load and save turns | Recent turns load in the right order |
+| [ ] | **2.4 Graph skeleton** | State, nodes and branches using placeholder logic | A three-part question fans out and joins again |
+| [ ] | **2.5 Analyze and scope** | Split questions, resolve follow-ups, apply the scope policy | Protected and unrelated parts are refused; the rest continue |
+| [ ] | **2.6 Research with tools** | LangChain `create_agent` with the five read-only tools and a 4-call limit | It finds evidence, stops at the limit, and can't switch owner |
+| [ ] | **2.7 Compose** | One streamed answer covering answers, gaps and refusals | Every part of the question is addressed |
+| [ ] | **2.8 Citations and links** | Check source IDs, attach stored URLs, strip any others, log gaps | An invented source or URL never reaches the visitor |
+| [ ] | **2.9 Chat endpoint** | Streaming endpoint using the current widget's events | The existing widget works unchanged |
+| [ ] | **2.10 Rate limits** | Per-visitor limits, with a fallback if Valkey is down | Limits still apply with Valkey stopped |
+| [ ] | **2.11 Milestone check** | Worked example in the widget, with LangSmith traces | You can follow each step of the answer in LangSmith |
+
+---
+
+## Milestone 3: Evals
+**Result:** one command gives a baseline score.
+
+| | Task | What gets built |
+|---|---|---|
+| [ ] | **3.1 Test owner** | A fictional person with a realistic set of documents |
+| [ ] | **3.2 Question set** | About 40 questions with expected behavior, for you to review |
+| [ ] | **3.3 Retrieval score** | Whether the right evidence was found |
+| [ ] | **3.4 Answer score** | Support, coverage, refusals and links; saves a baseline |
+
+## Milestone 4: Better retrieval
+**Result:** each addition is kept only if the evals improve.
+
+| | Task | What gets built |
+|---|---|---|
+| [ ] | **4.1 Reranker** | Nemotron reranker, falling back to merged order if unavailable |
+| [ ] | **4.2 Tools vs fixed steps** | Compare the tool loop with fixed retrieval on quality, speed and cost |
+| [ ] | **4.3 Tuning** | Improve chunking, prompts and search using the failures found |
+| [ ] | **4.4 Clickable links** | Flag dead links during ingestion; small widget change to show URLs |
+
+## Milestone 5: Product features
+| | Task | What gets built |
+|---|---|---|
+| [ ] | **5.1 Sensitive content** | Flag phone numbers, addresses, salaries and similar before approval |
+| [ ] | **5.2 Conflicts** | Flag documents that disagree, such as on dates |
+| [ ] | **5.3 Job fit** | Long input by POST; requirements grouped as strong, partial or not mentioned |
+| [ ] | **5.4 Job fit in the widget** | Let visitors paste a job description |
+| [ ] | **5.5 Gap report** | Show owners what visitors asked that couldn't be answered |
+
+## Milestone 6: Launch readiness
+| | Task | What gets built |
+|---|---|---|
+| [ ] | **6.1 Owner login** | Replaces the temporary secret owner key |
+| [ ] | **6.2 Abuse controls** | Allowed domains and a daily spending cap per owner |
+| [ ] | **6.3 Privacy** | Conversation retention, visitor notice, masked traces (needs O5) |
+| [ ] | **6.4 Production models** | Choose paid models using the evals (needs O7) |
+| [ ] | **6.5 Separate workers** | Decide whether they're needed; build leases and limits if so |
+| [ ] | **6.6 Launch check** | Verify every security requirement and launch target in the PRD |
+
+---
+
+## What I need from you
+| Before | Needed |
+|---|---|
+| 1.2 | Docker running, for Postgres |
+| 1.11 (real calls) | `NVIDIA_API_KEY` in `backend_v2/.env` |
+| 1.14 (real calls) | `OPENAI_API_KEY` in `backend_v2/.env` |
+| 4.1 | `OPENROUTER_API_KEY` in `backend_v2/.env` |
+| 5.3 | Decision P3 (job fit without a score) |
+| 2.5 | Decision P6 (salary and visa answers off by default) |
