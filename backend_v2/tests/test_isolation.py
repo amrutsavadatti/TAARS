@@ -36,6 +36,10 @@ async def filenames(session) -> list[str]:
     return list(await session.scalars(select(Document.filename).order_by(Document.filename)))
 
 
+def new_document(owner_id: uuid.UUID, filename: str) -> Document:
+    return Document(owner_id=owner_id, filename=filename, content_hash=filename, size_bytes=1)
+
+
 def all_rows(owners: Owners) -> set[tuple[uuid.UUID, str]]:
     """What is really stored for these owners, read past row-level security."""
     engine = create_engine(ADMIN_URL)
@@ -56,7 +60,7 @@ def owners(migrated_db) -> Owners:
     async def add_documents(sessions):
         for owner_id, filename in ((ids.maya, "maya.md"), (ids.sam, "sam.md")):
             async with owner_session(sessions, owner_id) as session:
-                session.add(Document(owner_id=owner_id, filename=filename))
+                session.add(new_document(owner_id, filename))
 
     run(add_documents)
     return ids
@@ -105,7 +109,7 @@ def test_delete_without_a_filter_removes_only_own_rows(owners):
 def test_a_row_cannot_be_written_for_another_owner(owners):
     async def insert_as_sam(sessions):
         async with owner_session(sessions, owners.maya) as session:
-            session.add(Document(owner_id=owners.sam, filename="planted.md"))
+            session.add(new_document(owners.sam, "planted.md"))
 
     async def give_to_sam(sessions):
         async with owner_session(sessions, owners.maya) as session:
@@ -125,7 +129,7 @@ def test_without_an_owner_nothing_is_visible_or_writable(owners):
 
     async def write(sessions):
         async with sessions.begin() as session:
-            session.add(Document(owner_id=owners.maya, filename="no-owner.md"))
+            session.add(new_document(owners.maya, "no-owner.md"))
 
     run(read)
     with pytest.raises(ProgrammingError, match="row-level security"):
@@ -168,7 +172,7 @@ def test_owners_working_at_the_same_time_do_not_mix(owners):
 def test_an_error_rolls_the_transaction_back(owners):
     async def scenario(sessions):
         async with owner_session(sessions, owners.maya) as session:
-            session.add(Document(owner_id=owners.maya, filename="half-done.md"))
+            session.add(new_document(owners.maya, "half-done.md"))
             await session.flush()
             raise RuntimeError("something failed")
 

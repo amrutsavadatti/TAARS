@@ -112,7 +112,7 @@ A background job processes each document. Every step records its status, so a fa
 
 | Step | What happens |
 |---|---|
-| **1. Upload** | Check type, size and duplicates (by content hash, per owner). Store the original and queue a job. |
+| **1. Upload** | Check type, size (10 MB at most, a setting) and duplicates (by content hash, per owner). Store the original and queue a job. |
 | **2. Parse** | Convert to ordered blocks, keeping headings, page numbers and embedded hyperlinks. |
 | **3. Classify** | An LLM labels the document `resume`, `project`, `article`, `notes` or `other`. The owner can correct it. |
 | **4. Extract** | An LLM produces structured facts: roles, projects, skills, education, achievements, dates and links. Each fact points to its source block. |
@@ -472,3 +472,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-24 | `research` uses LangChain's `create_agent`; Deep Agents considered and not used. Added TASKS.md. |
 | 2026-12-24 | v2 gets its own Postgres and Valkey containers instead of sharing v1's (C24). The API moves into Docker later. |
 | 2026-12-24 | No v1 data will be imported (O6 → C25) |
+| 2026-12-25 | Set the upload size limit to 10 MB (section 4) |

@@ -25,3 +25,4 @@ class Settings(BaseSettings):
 
     # Where original uploads are kept on local disk.
     upload_dir: Path = BACKEND_DIR / "data" / "uploads"
+    max_upload_bytes: int = 10 * 1024 * 1024
