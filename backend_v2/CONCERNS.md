@@ -9,17 +9,26 @@ When one is resolved, delete its row. Git keeps the history.
 ## Facts and links (1.13)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
-| 1 | High | Summaries from the model are not checked against the document. | Treat them as unverified, and show them at review | 1.15 |
+| 1 | Medium | Summaries from the model are not checked against the document. The owner sees and can edit them at review, but may not read each one. | Compare with the source text | 3.x |
 | 3 | High | Only the prompt keeps contact, health and similar details out of facts. | Code-level flags | 5.1 |
 | 4 | Medium | An achievement's source block is taken on trust, because achievements are often reworded. | Ask the model for a short exact quote and check it | 3.x |
 | 5 | Medium | Outside resumes, a skill is checked against the whole document. With several projects in one file, a skill can land on the wrong one. | Check against the project's own section | 4.3 |
 | 6 | Medium | A long document is read in pieces. An entry cut between two pieces loses context, and the same fact can be stored twice if its dates differ. | Cut before headings; overlap pieces | 4.3 |
-| 7 | Medium | Dropped facts are only logged. The owner never learns something was left out. | Show them at review | 1.15 |
+| 7 | Medium | Dropped facts are only logged. The owner never learns something was left out. | Show them at review | 5.x |
 | 8 | Medium | Each URL is stored once, on its first appearance. If two projects share a link, the second doesn't get it. | Store one row per appearance | 2.8 |
 | 9 | Medium | The real model has only been tried on very short samples. | Eval set with realistic documents | 3.x |
 | 30 | Medium | A resume fact's employer must be written in that entry. When one company name covers two roles without a heading, the second role loses it. | Look back to the company line above | 4.3 |
 | 31 | Low | Dates written as `'21` or in another language are dropped, and a month in a range such as "Jun - Aug 2021" is reduced to the year. | Read more date formats | 4.3 |
 | 32 | Low | A shortened title still passes: "Engineer" is found inside "Senior Engineer". | Compare with the whole title line | 4.3 |
+
+## Review and approval (1.15)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 36 | High | Excluding a passage hides it, and the facts and links sourced in it. The same information stated elsewhere, a heading in another chunk's context, or a summary can still go live. | Show the owner where else it appears | 5.1 |
+| 37 | Medium | Editing a passage doesn't update the facts taken from it. A corrected chunk can sit beside an uncorrected fact. | Flag facts whose source changed | 1.16 |
+| 38 | Medium | Processing a document again discards the owner's edits and exclusions, and withdraws approval. | Keep edits across reruns | 1.16 |
+| 39 | Medium | The owner can't correct the document type, though the PRD says they can. It affects chunking, so changing it means processing again. | Add to review, with reprocessing | 1.16 |
+| 40 | Low | Items can't be added by hand, for example a job the model missed. | Add endpoints | 5.x |
 
 ## Index (1.14)
 | # | Priority | Concern | Possible fix | When |
@@ -39,7 +48,7 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 14 | High | Invisible text in a PDF is read like normal text, so hidden content could reach facts and answers. | Skip invisible or background-colored text | 5.1 |
-| 15 | Medium | Scanned pages in a partly scanned PDF are skipped without a warning. | Warn at review; OCR later | 1.15 |
+| 15 | Medium | Scanned pages in a partly scanned PDF are skipped without a warning. | Warn at review; OCR later | 5.x |
 | 16 | Medium | PDF headings and columns are guessed from font size and position. | Test more real exports | 4.3 |
 | 17 | Medium | PDF tables are read line by line. | Table extraction | 4.3 |
 | 18 | Low | Markdown front matter is not handled. PDF text keeps line breaks mid-sentence. | Strip and rejoin | 4.3 |
@@ -49,7 +58,7 @@ When one is resolved, delete its row. Git keeps the history.
 |---|---|---|---|---|
 | 19 | High | No task covers revoking or replacing API keys. A leaked key stays valid. | Add a task | Milestone 6 |
 | 20 | Medium | Re-uploading a failed file returns the failed document, so it can't be retried. | Retry on re-upload, or delete | 1.16 |
-| 21 | Medium | Documents processed before a step existed are never reprocessed, so they have no type, facts or chunks. | A reprocess command | 1.15 |
+| 21 | Medium | Documents processed before a step existed are never reprocessed, so they have no type, facts or chunks. | A reprocess command | 1.17 |
 | 22 | Medium | With a missing or bad model key, the owner only sees "Processing failed unexpectedly" after 3 attempts. | Fail at startup, or a clearer message | 1.17 |
 | 23 | Medium | Model rate limits use up a job's 3 attempts. | Wait and retry without counting | 1.17 |
 | 24 | Low | A crash between saving a file and writing its row leaves an unused file on disk. | Cleanup command | 1.16 |

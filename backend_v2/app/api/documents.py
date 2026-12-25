@@ -1,4 +1,4 @@
-"""Upload, list and show an owner's documents. All endpoints need the owner key."""
+"""Upload and list an owner's documents. All endpoints need the owner key."""
 
 import asyncio
 import hashlib
@@ -47,6 +47,7 @@ class DocumentOut(BaseModel):
     status: str
     error: str | None  # set when processing has failed
     created_at: datetime
+    approved_at: datetime | None  # empty until the owner approves it
 
 
 class UploadOut(DocumentOut):
@@ -62,6 +63,7 @@ def _out(document: Document, job: queue.JobStatus) -> DocumentOut:
         status=job.status,
         error=job.error,
         created_at=document.created_at,
+        approved_at=document.approved_at,
     )
 
 
@@ -157,16 +159,3 @@ async def list_documents(request: Request, owner_id: OwnerId) -> list[DocumentOu
         )
         statuses = await queue.statuses(session, owner_id)
         return [_out(document, statuses[document.id]) for document in documents]
-
-
-@router.get("/{document_id}")
-async def get_document(request: Request, document_id: uuid.UUID, owner_id: OwnerId) -> DocumentOut:
-    async with owner_session(request.app.state.sessions, owner_id) as session:
-        document = await session.scalar(
-            select(Document).where(Document.owner_id == owner_id, Document.id == document_id)
-        )
-        # The same answer for a missing document and another owner's document.
-        if document is None:
-            raise HTTPException(404, "Document not found.")
-        statuses = await queue.statuses(session, owner_id)
-        return _out(document, statuses[document.id])

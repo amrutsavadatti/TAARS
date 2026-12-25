@@ -92,7 +92,11 @@ async def process_document(
     vectors = await embedder.embed([chunk.embedding_text for chunk in chunks])
 
     async with owner_session(sessions, job.owner_id) as session:
+        # New content hasn't been reviewed, so any earlier approval is withdrawn.
+        # This also locks the row, so an approval can't slip in between.
         await session.execute(
-            update(Document).where(*this_document).values(document_type=document_type)
+            update(Document)
+            .where(*this_document)
+            .values(document_type=document_type, approved_at=None)
         )
         await _save(session, job, found, chunks, vectors)

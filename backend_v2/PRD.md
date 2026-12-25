@@ -325,6 +325,7 @@ This means the bot **can't invent a URL**. Links in the prose are limited to app
 | `POST /api/v1/documents` | Owner | Upload |
 | `GET /api/v1/documents`, `GET /api/v1/documents/{id}` | Owner | List, status, extracted content |
 | `POST /api/v1/documents/{id}/approve` | Owner | Publish reviewed content |
+| `PATCH /api/v1/documents/{id}/chunks/{id}`, `.../facts/{id}`, `.../links/{id}` | Owner | Correct or exclude one extracted item |
 | `DELETE /api/v1/documents/{id}` | Owner | Delete a document and what came from it |
 | `GET /api/v1/gaps` | Owner | Questions visitors asked that couldn't be answered |
 
@@ -473,3 +474,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-24 | v2 gets its own Postgres and Valkey containers instead of sharing v1's (C24). The API moves into Docker later. |
 | 2026-12-24 | No v1 data will be imported (O6 → C25) |
 | 2026-12-25 | Set the upload size limit to 10 MB (section 4) |
+| 2026-12-25 | Added the review endpoints for editing and excluding items (section 8). Excluding a passage also hides the facts and links taken from it. |

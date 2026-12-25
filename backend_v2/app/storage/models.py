@@ -13,6 +13,7 @@ from sqlalchemy import (
     MetaData,
     String,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -81,6 +82,8 @@ class Document(Base):
     size_bytes: Mapped[int]
     # Set by the pipeline. Empty until the document has been processed.
     document_type: Mapped[str | None]
+    # When the owner approved it. Until then, nothing from it is shown to visitors.
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -141,6 +144,7 @@ class Fact(Base):
     source_block: Mapped[int]
     source_text: Mapped[str]
     page: Mapped[int | None]
+    excluded: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 class Link(Base):
@@ -170,6 +174,7 @@ class Link(Base):
     text: Mapped[str]
     source_block: Mapped[int]
     page: Mapped[int | None]
+    excluded: Mapped[bool] = mapped_column(server_default=false())
 
 
 class StoredChunk(Base):
@@ -197,6 +202,7 @@ class StoredChunk(Base):
     page: Mapped[int | None]
     first_block: Mapped[int]
     last_block: Mapped[int]
+    excluded: Mapped[bool] = mapped_column(server_default=text("false"))
     embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
     # The keyword index. Postgres fills it in from the two text columns.
     search: Mapped[str] = mapped_column(

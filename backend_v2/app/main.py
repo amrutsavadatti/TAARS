@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
-from app.api import documents
+from app.api import documents, review
 from app.config import Settings
 from app.embeddings import create_embedder
 from app.ingestion import pipeline, runner
@@ -25,15 +25,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.sessions = create_session_factory(engine)
     app.state.storage = LocalFileStorage(settings.upload_dir)
     app.state.max_upload_bytes = settings.max_upload_bytes
+    # Needed with or without the job loop: edited text is embedded by the API.
+    app.state.embedder = create_embedder(settings)
 
     job_loop = None
     if settings.ingestion_mode == "embedded":
         llm = create_llm(settings)
-        embedder = create_embedder(settings)
 
         async def process(job: Job) -> None:
             await pipeline.process_document(
-                job, app.state.sessions, app.state.storage, llm, embedder
+                job, app.state.sessions, app.state.storage, llm, app.state.embedder
             )
 
         job_loop = asyncio.create_task(
@@ -55,6 +56,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(documents.router)
+app.include_router(review.router)
 
 
 @app.get("/health")

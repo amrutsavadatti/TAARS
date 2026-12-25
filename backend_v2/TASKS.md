@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 1.15
+**Next task:** 1.16
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -55,7 +55,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 ### Going live
 | | Task | What gets built | Done when |
 |---|---|---|---|
-| [ ] | **1.15 Review and approve** | View, edit, exclude and approve extracted content; edited text is re-embedded | Content becomes live only after approval |
+| [x] | **1.15 Review and approve** | View, edit, exclude and approve extracted content; edited text is re-embedded | Content becomes live only after approval |
 | [ ] | **1.16 Versions and deletion** | Replace a document safely; delete it with everything it produced | The old version stays live until the new one is approved; deletion leaves nothing behind |
 | [ ] | **1.17 Milestone check** | One script running the whole flow for two made-up owners | Everything works with real models, and isolation holds |
 
