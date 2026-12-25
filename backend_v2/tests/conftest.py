@@ -1,0 +1,36 @@
+"""Database fixtures. Tests that use them need `docker compose up -d --wait`."""
+
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+# Fixed here, not read from settings, because the test database gets dropped.
+SERVER = "localhost:5433"
+TEST_DB = "taars_v2_test"
+ADMIN_SERVER_URL = f"postgresql+psycopg://taars_admin:taars_admin@{SERVER}/postgres"
+ADMIN_URL = f"postgresql+psycopg://taars_admin:taars_admin@{SERVER}/{TEST_DB}"
+APP_URL = f"postgresql+psycopg://taars_app:taars_app@{SERVER}/{TEST_DB}"
+
+
+@pytest.fixture(scope="session")
+def alembic_config() -> Config:
+    """An empty test database, plus the Alembic config that points at it."""
+    server = create_engine(ADMIN_SERVER_URL, isolation_level="AUTOCOMMIT")
+    with server.connect() as connection:
+        connection.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
+        connection.execute(text(f"CREATE DATABASE {TEST_DB}"))
+    server.dispose()
+
+    config = Config(BACKEND_DIR / "alembic.ini")
+    config.set_main_option("sqlalchemy.url", ADMIN_URL)
+    return config
+
+
+@pytest.fixture(scope="session")
+def migrated_db(alembic_config: Config) -> None:
+    command.upgrade(alembic_config, "head")

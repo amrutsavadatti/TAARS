@@ -13,3 +13,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     app_name: str = "TAARS v2"
+
+    # The defaults match docker-compose.yml. The names differ from v1's
+    # DATABASE_URL so that a v1 value in the shell is never picked up.
+    app_database_url: str = "postgresql+psycopg://taars_app:taars_app@localhost:5433/taars_v2"
+    # Superuser connection, for migrations. It bypasses row-level security.
+    admin_database_url: str = (
+        "postgresql+psycopg://taars_admin:taars_admin@localhost:5433/taars_v2"
+    )

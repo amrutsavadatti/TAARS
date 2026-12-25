@@ -1,0 +1,42 @@
+# Services for backend v2 only. Nothing here is shared with the v1 compose file.
+# Ports differ from v1 (5432, 6379) and are reachable from this machine only.
+name: taars-v2
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      # A superuser, used for migrations only. The app uses taars_app.
+      POSTGRES_USER: taars_admin
+      POSTGRES_PASSWORD: taars_admin
+      POSTGRES_DB: taars_v2
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Runs only when the data volume is empty.
+      - ./docker/create-app-role.sql:/docker-entrypoint-initdb.d/create-app-role.sql:ro
+    healthcheck:
+      # -h forces TCP, which stays closed until the init scripts have finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U taars_admin -d taars_v2"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:7-alpine
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  valkey_data:

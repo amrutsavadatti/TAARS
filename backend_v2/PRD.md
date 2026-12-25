@@ -70,6 +70,8 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C21 | Retrieval design: facts lookup, and hybrid search merged by rank, then reranked | 5 |
 | C22 | Within each question part, the LLM chooses among read-only retrieval tools, up to 4 calls. Scope checks, answer writing and citations stay fixed steps. Replaces the separate `grade` and `rewrite` steps (was P7). | 5, 9, 12 |
 | C23 | Postgres row-level security backs up owner filtering in every query | 9, 12 |
+| C24 | v2 runs its own Postgres and Valkey from `backend_v2/docker-compose.yml`, sharing nothing with v1. The API runs outside Docker for now. | 10 |
+| C25 | No v1 data is imported; owners start again from documents (was O6) | 4 |
 
 ### Proposed: please confirm or change
 | # | Recommendation | Alternative | Affects |
@@ -81,7 +83,6 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | # | Question | Needed by |
 |---|---|---|
 | O5 | How long are visitor conversations kept, and what notice do visitors see? | Before public launch |
-| O6 | Do we import existing v1 profiles, or do owners start again from documents? | Before replacing v1 |
 | O7 | Which paid LLM and reranker do we use for real visitors? Free endpoints are for development only. | Before public launch |
 
 ---
@@ -390,7 +391,7 @@ backend_v2/
 ```
 
 - **uv:** v2 gets its own `pyproject.toml`, lockfile and virtual environment, separate from v1's pinned `requirements.txt`. Nothing is installed until you approve setup.
-- **Database:** use the existing Postgres and Valkey services, with a separate v2 database.
+- **Services:** v2 has its own Postgres and Valkey containers and data volumes, on ports 5433 and 6380, so it can run beside v1. The API runs on the host and moves into Docker later.
 - **Reuse from v1:** SSE formatting, rate limiter and file parsers, copied and adapted. The PDF parser needs work because it currently drops hyperlinks.
 - **Project instructions:** the root `CLAUDE.md` tells agents not to build document-upload retrieval. Add an exception for `backend_v2/` before implementation.
 - **Earlier PRD:** `.scratch/taars-product/PRD.md` chose structured forms because chunk retrieval had surfaced old and irrelevant material. v2 returns to documents on purpose. Structured facts, owner review, reranking and evidence checks are there to prevent the same failure, and the evals must prove it.
@@ -469,3 +470,5 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-24 | Chose development LLM (O1 → C19) and reranker (O3 → C20), added retrieval design (C21), proposed retrieval tools (P7), opened O7 |
 | 2026-12-24 | Confirmed retrieval tools (P7 → C22), replacing `grade` and `rewrite`. Switched the development LLM to NVIDIA's API (C19). Added row-level security (C23). |
 | 2026-12-24 | `research` uses LangChain's `create_agent`; Deep Agents considered and not used. Added TASKS.md. |
+| 2026-12-24 | v2 gets its own Postgres and Valkey containers instead of sharing v1's (C24). The API moves into Docker later. |
+| 2026-12-24 | No v1 data will be imported (O6 → C25) |
