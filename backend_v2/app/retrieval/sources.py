@@ -1,0 +1,43 @@
+"""What to show for the sources an answer cites. URLs only ever come from here."""
+
+import uuid
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.retrieval.links import link_title
+from app.storage.db import owner_session
+from app.storage.live import live_chunks, live_facts, live_links
+from app.storage.models import Fact, Link, StoredChunk
+
+
+async def approved_urls(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID
+) -> set[str]:
+    async with owner_session(sessions, owner_id) as session:
+        return {link.url for link in await session.scalars(live_links(owner_id))}
+
+
+async def describe_sources(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[tuple[str, str | None]]]:
+    """(title, url) pairs for each ID that is a live item of this owner.
+
+    A fact gets its own links. owner_id must come from the API key.
+    """
+    found: dict[uuid.UUID, list[tuple[str, str | None]]] = {}
+    async with owner_session(sessions, owner_id) as session:
+        for link in await session.scalars(live_links(owner_id).where(Link.id.in_(ids))):
+            found[link.id] = [(link_title(link), link.url)]
+
+        fact_links: dict[uuid.UUID, dict[str, None]] = {}
+        for link in await session.scalars(
+            live_links(owner_id).where(Link.fact_id.in_(ids)).order_by(Link.url)
+        ):
+            fact_links.setdefault(link.fact_id, {})[link.url] = None
+        for fact in await session.scalars(live_facts(owner_id).where(Fact.id.in_(ids))):
+            title = f"{fact.title} at {fact.organization}" if fact.organization else fact.title
+            found[fact.id] = [(title, url) for url in fact_links.get(fact.id, [None])]
+
+        for chunk in await session.scalars(live_chunks(owner_id).where(StoredChunk.id.in_(ids))):
+            found[chunk.id] = [(chunk.context, None)]
+    return found

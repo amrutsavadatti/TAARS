@@ -277,3 +277,16 @@ class OwnerSetting(Base):
         ForeignKey("owners.id", ondelete="CASCADE"), primary_key=True
     )
     answer_logistics: Mapped[bool] = mapped_column(server_default=text("false"))
+
+
+class ContentGap(Base):
+    """A visitor's question that nothing approved could answer."""
+
+    __tablename__ = "content_gaps"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("owners.id", ondelete="CASCADE"), index=True
+    )
+    question: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

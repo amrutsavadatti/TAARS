@@ -28,13 +28,13 @@ def web_url(address: str) -> str | None:
 def find_links(text: str) -> list[Link]:
     links = []
     for match in URL.finditer(text):
-        found = _trim(match.group())
+        found = trim(match.group())
         if url := web_url(found):
             links.append(Link(found, url))
     return links
 
 
-def _trim(found: str) -> str:
+def trim(found: str) -> str:
     """Drop punctuation that belongs to the sentence, not to the address."""
     while found:
         last = found[-1]

@@ -37,7 +37,7 @@ def find_nothing(monkeypatch):
     monkeypatch.setattr(nodes, "research_part", research)
 
 
-async def one_line_per_part(parts, results, dropped, llm):
+async def one_line_per_part(parts, results, dropped, llm, urls):
     """Writing is tested on its own. This shows what each part got."""
     for i, part in enumerate(parts):
         verdict = results[i].finding.verdict if i in results else "refused"
@@ -103,9 +103,9 @@ def test_a_three_part_question_fans_out_and_joins_again(owner, monkeypatch):
 
     monkeypatch.setattr(nodes, "research_part", research)
     composed = []
-    async def compose(parts, results, dropped, llm):
+    async def compose(parts, results, dropped, llm, urls):
         composed.append(sorted(results))
-        async for piece in one_line_per_part(parts, results, dropped, llm):
+        async for piece in one_line_per_part(parts, results, dropped, llm, urls):
             yield piece
 
     monkeypatch.setattr(nodes, "write_answer", compose)

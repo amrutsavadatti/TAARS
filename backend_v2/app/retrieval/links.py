@@ -23,7 +23,7 @@ class LinkInfo:
     about: str | None  # the project, job or degree it belongs to
 
 
-def _title(link: Link) -> str:
+def link_title(link: Link) -> str:
     """The link's text, unless that would show an address."""
     if link.text != link.url and not find_links(link.text) and "://" not in link.text:
         return link.text
@@ -48,7 +48,7 @@ async def get_links(
         )
         found: dict[str, LinkInfo] = {}  # url -> info, so each address is listed once
         for link in links:
-            info = LinkInfo(link.id, _title(link), names.get(link.fact_id))
+            info = LinkInfo(link.id, link_title(link), names.get(link.fact_id))
             if project is None or mentions(f"{info.about or ''} {info.title}", project):
                 if link.url not in found or (info.about and not found[link.url].about):
                     found[link.url] = info

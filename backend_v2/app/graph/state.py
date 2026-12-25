@@ -72,9 +72,12 @@ class PartResult:
 
 @dataclass(frozen=True)
 class Source:
+    """Something the answer cites."""
+
+    label: str  # as written in the answer, such as "S1"
     id: uuid.UUID
     title: str
-    url: str
+    url: str | None
 
 
 class ChatInput(TypedDict):

@@ -2,12 +2,14 @@
 
 The model writes only about parts that have evidence. Code writes the sentences
 for gaps, refusals and failures, so none can be left out or guessed at, and the
-text of a declined question never reaches this step.
+text of a declined question never reaches this step. Everything written goes
+through the cleaner before it is sent.
 """
 
 from collections.abc import AsyncIterator
 
-from app.graph.state import PartResult, QuestionPart, Scope
+from app.graph.clean import Cleaner
+from app.graph.state import Evidence, PartResult, QuestionPart, Scope
 from app.llm import LLMClient
 
 SYSTEM_PROMPT = """\
@@ -25,8 +27,10 @@ notes.
 - Keep each thing with the employer or project its own evidence item names. Never
   combine items into one claim, such as saying a side project was done at a job.
 - Don't infer their personality, and don't advise hiring or rejecting them.
+- Each piece of evidence has an id. After each statement, cite the evidence it
+  rests on, like [S1]. Use only the ids shown.
 - Never write a web address, email address or phone number. You may say that
-  there is a link to something.
+  there is a link to something, and cite it.
 
 Be brief: plain prose, a few sentences for each question, no headings and no
 greeting. Other questions are dealt with separately, so don't mention them.
@@ -46,11 +50,30 @@ NOT_CHECKED = 'I couldn\'t check this just now, so please try again: "{}"'
 TOO_MANY = "I only took the first {} questions. Please ask the others separately."
 
 
-def _block(part: QuestionPart, result: PartResult) -> str:
+def _supported(parts: list[QuestionPart], results: dict[int, PartResult]) -> list[int]:
+    """The parts the model writes about."""
+    return [
+        index
+        for index in range(len(parts))
+        if index in results and results[index].finding.verdict in ("enough", "partial")
+    ]
+
+
+def number_sources(
+    parts: list[QuestionPart], results: dict[int, PartResult]
+) -> dict[str, Evidence]:
+    """S1, S2 and so on for the evidence, in the order the model is shown it."""
+    unique = {
+        item.id: item for i in _supported(parts, results) for item in results[i].finding.evidence
+    }
+    return {f"S{number}": item for number, item in enumerate(unique.values(), 1)}
+
+
+def _block(part: QuestionPart, result: PartResult, labels: dict) -> str:
     finding = result.finding
     lines = [f'<question coverage="{finding.verdict}">', part.text]
     lines += [f"<note>{note}</note>" for note in finding.notes]
-    lines += [f"<evidence>{item.text}</evidence>" for item in finding.evidence]
+    lines += [f'<evidence id="{labels[e.id]}">{e.text}</evidence>' for e in finding.evidence]
     return "\n".join([*lines, "</question>"])
 
 
@@ -75,21 +98,34 @@ def _fixed_sentences(
 
 
 async def write_answer(
-    parts: list[QuestionPart], results: dict[int, PartResult], dropped: int, llm: LLMClient
+    parts: list[QuestionPart],
+    results: dict[int, PartResult],
+    dropped: int,
+    llm: LLMClient,
+    urls: set[str],
 ) -> AsyncIterator[str]:
-    """The answer, a piece at a time. Raises if the model fails or says nothing."""
-    supported = [
-        _block(part, results[index])
-        for index, part in enumerate(parts)
-        if index in results and results[index].finding.verdict in ("enough", "partial")
-    ]
+    """The answer, a piece at a time. Raises if the model fails or says nothing.
+
+    urls are the owner's approved links, the only addresses let through.
+    """
+    sources = number_sources(parts, results)
+    labels = {item.id: label for label, item in sources.items()}
+    blocks = [_block(parts[i], results[i], labels) for i in _supported(parts, results)]
     written = False
-    if supported:
-        async for piece in llm.stream(SYSTEM_PROMPT, "\n\n".join(supported)):
-            written = written or bool(piece.strip())
-            yield piece
+    if blocks:
+        cleaner = Cleaner(set(sources), urls)
+        async for piece in llm.stream(SYSTEM_PROMPT, "\n\n".join(blocks)):
+            if safe := cleaner.feed(piece):
+                written = written or bool(safe.strip())
+                yield safe
+        if safe := cleaner.flush():
+            written = written or bool(safe.strip())
+            yield safe
         if not written:
             raise RuntimeError("The model wrote no answer.")
 
     if rest := _fixed_sentences(parts, results, dropped):
-        yield ("\n\n" if written else "") + "\n".join(rest)
+        # These repeat the visitor's words, so they are cleaned too.
+        cleaner = Cleaner(set(), urls)
+        text = cleaner.feed("\n".join(rest)) + cleaner.flush()
+        yield ("\n\n" if written else "") + text

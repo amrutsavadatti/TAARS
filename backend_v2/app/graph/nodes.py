@@ -9,7 +9,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Send
 
 from app.graph.analyze import split_into_parts
-from app.graph.compose import write_answer
+from app.graph.compose import number_sources, write_answer
 from app.graph.research import research_part
 from app.graph.state import (
     ChatContext,
@@ -18,9 +18,12 @@ from app.graph.state import (
     PartResult,
     QuestionPart,
     ResearchInput,
+    Source,
     is_researched,
 )
+from app.retrieval.sources import approved_urls, describe_sources
 from app.storage.conversations import Status, Turn, load_history, save_turn
+from app.storage.gaps import save_gaps
 from app.storage.owner_settings import load_owner_settings
 
 logger = logging.getLogger(__name__)
@@ -69,9 +72,10 @@ async def research(branch: ResearchInput, runtime: Runtime[ChatContext]) -> dict
 async def compose(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     """Each piece is also sent to anyone streaming the graph with "custom" mode."""
     results = {result.index: result for result in state.get("results", [])}
+    urls = await approved_urls(runtime.context.sessions, runtime.context.owner_id)
     pieces = []
     async for piece in write_answer(
-        state["parts"], results, state["dropped"], runtime.context.llm
+        state["parts"], results, state["dropped"], runtime.context.llm, urls
     ):
         runtime.stream_writer(piece)
         pieces.append(piece)
@@ -88,15 +92,36 @@ def overall_status(parts: list[QuestionPart], results: list[PartResult]) -> Stat
     return "PARTIAL"
 
 
+async def cited_sources(state: ChatState, context: ChatContext) -> list[Source]:
+    """The sources the answer cites, with their stored titles and links."""
+    results = {result.index: result for result in state.get("results", [])}
+    cited = {
+        label: item
+        for label, item in number_sources(state["parts"], results).items()
+        if f"[{label}]" in state["answer"]
+    }
+    ids = [item.id for item in cited.values()]
+    found = await describe_sources(context.sessions, context.owner_id, ids)
+    return [
+        Source(label, item.id, title, url)
+        for label, item in cited.items()
+        for title, url in found.get(item.id, [])
+    ]
+
+
 async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
-    """Citations, links and the gap log are added with the answer itself."""
+    """Attach the cited sources, save the turn and log what couldn't be answered."""
+    sessions, owner_id = runtime.context.sessions, runtime.context.owner_id
     results = sorted(state.get("results", []), key=lambda result: result.index)
     status = overall_status(state["parts"], results)
     evidence = dict.fromkeys(e.id for result in results for e in result.finding.evidence)
+    sources = await cited_sources(state, runtime.context)
     await save_turn(
-        runtime.context.sessions,
-        runtime.context.owner_id,
+        sessions,
+        owner_id,
         state["session_id"],
         Turn(state["question"], state["answer"], status, tuple(evidence)),
     )
-    return {"status": status, "sources": []}
+    gaps = [state["parts"][r.index].text for r in results if r.finding.verdict == "none"]
+    await save_gaps(sessions, owner_id, gaps)
+    return {"status": status, "sources": sources}

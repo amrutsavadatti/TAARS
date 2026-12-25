@@ -28,13 +28,13 @@ def finding(verdict, *texts, notes=()) -> Finding:
     return Finding(verdict, tuple(Evidence(uuid.uuid4(), t) for t in texts), tuple(notes))
 
 
-def write(parts, findings: dict, dropped=0, reply=REPLY):
+def write(parts, findings: dict, dropped=0, reply=REPLY, urls=()):
     """Returns the pieces of the answer and the model."""
     llm = FakeLLM(reply)
     results = {i: PartResult(i, f) for i, f in findings.items()}
 
     async def collect():
-        return [piece async for piece in write_answer(parts, results, dropped, llm)]
+        return [piece async for piece in write_answer(parts, results, dropped, llm, set(urls))]
 
     return asyncio.run(collect()), llm
 
@@ -67,14 +67,14 @@ def test_the_model_sees_only_what_has_evidence():
     assert system == SYSTEM_PROMPT
     assert user == (
         '<question coverage="partial">\nWhat did they build with LangGraph?\n'
-        "<note>24 months</note>\n<evidence>Built a triage agent.</evidence>\n</question>"
+        '<note>24 months</note>\n<evidence id="S1">Built a triage agent.</evidence>\n</question>'
     )
 
 
 def test_the_answer_arrives_in_pieces_as_the_model_writes():
     pieces, _ = write([QuestionPart("q?")], {0: finding("enough", "e")})
 
-    assert len(pieces) == len(REPLY.split()) and "".join(pieces) == REPLY
+    assert len(pieces) > 1 and "".join(pieces) == REPLY
 
 
 @pytest.mark.parametrize("scope", ["logistics", "protected", "unrelated", "manipulation"])

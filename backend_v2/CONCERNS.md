@@ -36,13 +36,23 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Citations and links (2.8)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 67 | Medium | Email addresses and phone numbers in an answer are kept out by the prompt only. | Strip them like links, unless the owner allows contact details | 5.x |
+| 68 | Low | A made-up bare domain ending in something like .io or .ai is let through, so that names such as socket.io survive. It isn't clickable. | Revisit if evals show it | 3.3 |
+| 69 | Medium | The current widget shows citation markers such as [S1] as plain text, with no link. | Widget change, or hide markers for it | 2.9 |
+| 70 | Low | A source from a passage is titled with its document and headings, which visitors will see. | Friendlier titles | 2.9 |
+| 71 | Low | When an address is stripped from a gap sentence, what's left can read oddly, such as "Is their code at?". | Reword gap sentences that lost text | 5.x |
+| 72 | Medium | The gap log has no size limit and repeats aren't grouped. Nothing shows it to the owner yet. | Grouped gap report | 5.x |
+| 73 | Medium | One test failed once during 2.8 and the name wasn't captured. It didn't recur in 21 runs. A guess: the graph test that expects three branches to overlap within 0.05 seconds, since that run was slower than usual. | Keep the full output next time; make that test wait for all three instead of timing them | Next time it fails |
+
 ## Compose (2.7)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 63 | High | Nothing checks the written sentences against the evidence. In one live run the model said a side project was built at an employer. A prompt rule fixed that case only. | Eval cases for misattribution and overstatement | 3.3 |
 | 64 | Medium | If the model fails while writing, the run fails after some text may already have been sent, and the turn isn't saved. | End the stream with an error message | 2.9 |
 | 65 | Low | Code-written sentences come after the model's text, not in the order asked, and are always in English. | Revisit after trying it in the widget | 2.9 |
-| 66 | Low | Gap sentences repeat the question back, including anything odd the visitor typed. | Strip addresses with the rest of the answer | 2.8 |
 
 ## Research (2.6)
 | # | Priority | Concern | Possible fix | When |
