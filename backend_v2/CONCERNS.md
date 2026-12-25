@@ -36,6 +36,14 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 2.3 |
 
+## Lookups (2.2)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 46 | High | If two documents give different dates or titles for one job, both count, which can overstate experience. | Flag conflicts for the owner | 5.2 |
+| 47 | Medium | A skill counts for a job only if the model recorded it from that entry, so experience is often understated. A skill used but not written there counts for nothing. | Let the owner add skills at review | 5.x |
+| 48 | Medium | Experience in a role matches words in the job title, so "leadership" doesn't match "Team Lead". | Let the research step try other titles | 2.6 |
+| 49 | Low | Skill aliases are a short fixed list. | Extend from eval failures | 4.3 |
+
 ## Search (2.1)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
@@ -47,7 +55,7 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 33 | Medium | Chunks don't record which model made their vector. Changing to another model of the same size would silently mix vectors that can't be compared. | Store the model name, and search only matching chunks | Before changing models |
-| 34 | Medium | Keyword search uses English word rules and handles names such as `C++` and `C#` poorly. | Exact skill matching with aliases (PRD section 5) | 2.2 |
+| 34 | Medium | Keyword search uses English word rules and handles names such as `C++` and `C#` poorly. Fact lookups now match them exactly, but passage search doesn't. | Add exact name matching to search | 4.3 |
 | 35 | Low | A retry after a late failure calls every model again, including embeddings. | Save each step's result | 6.5 |
 
 ## Chunking (1.12)

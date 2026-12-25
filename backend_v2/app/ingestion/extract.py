@@ -22,6 +22,7 @@ from app.ingestion.chunk import Chunk, chunk_document
 from app.ingestion.parse import parse_file
 from app.ingestion.parse.blocks import Block, as_text
 from app.llm import LLMClient, create_llm
+from app.text import mentions, plain
 
 logger = logging.getLogger(__name__)
 
@@ -140,20 +141,6 @@ def _read_reply(reply: str) -> list[ModelFact]:
     return facts
 
 
-def _plain(text: str) -> str:
-    return " ".join(text.split()).lower()
-
-
-def _mentions(text: str, name: str) -> bool:
-    """Whether the name appears as whole words.
-
-    So "Java" isn't found in "JavaScript", nor "C" in "C++" or "C#".
-    """
-    name = _plain(name)
-    pattern = rf"(?<![\w+#]){re.escape(name)}(?![\w+#])"
-    return bool(name) and re.search(pattern, _plain(text)) is not None
-
-
 def _date(value: str | None, text: str) -> str | None:
     """The date, only as far as the text backs it up.
 
@@ -183,7 +170,7 @@ def _source_of(fact: ModelFact, blocks: list[Block]) -> int | None:
     cited = fact.source_block if 0 <= fact.source_block < len(blocks) else None
     names = [n for n in (fact.title, fact.organization) if n]
     # A block naming both the job title and the employer beats one naming either.
-    scores = [sum(_mentions(block.text, name) for name in names) for block in blocks]
+    scores = [sum(mentions(block.text, name) for name in names) for block in blocks]
     best = max(scores, default=0)
     if best == 0:
         # An achievement is often reworded, so its number is taken on trust.
@@ -219,11 +206,11 @@ def _check(
     return FoundFact(
         kind=fact.kind,
         title=title,
-        organization=organization if _mentions(entry, organization) else None,
+        organization=organization if mentions(entry, organization) else None,
         start_date=_date(fact.start_date, entry),
         end_date=_date(fact.end_date, entry),
         is_current=ongoing and ONGOING.search(entry) is not None,
-        skills=list(dict.fromkeys(s.strip() for s in fact.skills if _mentions(entry, s))),
+        skills=list(dict.fromkeys(s.strip() for s in fact.skills if mentions(entry, s))),
         summary=(fact.summary or "").strip() or None,
         source_block=source,
         source_text=blocks[source].text,
@@ -235,7 +222,7 @@ def _merge(facts: list[FoundFact]) -> list[FoundFact]:
     """One copy of each fact, for example of a skill named in two places."""
     unique: dict[tuple, FoundFact] = {}
     for fact in sorted(facts, key=lambda f: f.source_block):
-        key = (fact.kind, _plain(fact.title), _plain(fact.organization or ""), fact.start_date)
+        key = (fact.kind, plain(fact.title), plain(fact.organization or ""), fact.start_date)
         if key in unique:
             unique[key].skills = list(dict.fromkeys([*unique[key].skills, *fact.skills]))
         else:
