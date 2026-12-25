@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 
 from app import main
 from app.ingestion import pipeline, queue, runner
-from app.ingestion.pipeline import PermanentError
+from app.ingestion.errors import PermanentError
 from app.storage.db import create_engine as create_async_engine
 from app.storage.db import create_session_factory, owner_session
 from app.storage.models import Document

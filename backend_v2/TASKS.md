@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 1.9
+**Next task:** 1.10
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -40,7 +40,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | | Task | What gets built | Done when |
 |---|---|---|---|
 | [x] | **1.8 Markdown and text parsers** | The shared block format, and the two simplest parsers | Headings, lists, code and links are kept in order |
-| [ ] | **1.9 DOCX parser** | Word documents to blocks, including hyperlinks | A sample file gives the expected blocks |
+| [x] | **1.9 DOCX parser** | Word documents to blocks, including hyperlinks | A sample file gives the expected blocks |
 | [ ] | **1.10 PDF parser** | Inferred headings, page numbers, embedded hyperlinks | A sample resume gives sensible sections; a scanned PDF fails with a clear message |
 
 ### Understanding documents

@@ -8,7 +8,8 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from app.ingestion import queue
-from app.ingestion.pipeline import Job, PermanentError
+from app.ingestion.errors import PermanentError
+from app.ingestion.pipeline import Job
 
 logger = logging.getLogger(__name__)
 

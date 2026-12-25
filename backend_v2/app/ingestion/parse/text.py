@@ -32,7 +32,7 @@ def parse_text(data: bytes) -> list[Block]:
             kind = "list_item"
             level = 1 + len(item["indent"].expandtabs(4)) // 2
             lines.append(item["text"])
-        elif previous_blank and _is_heading(stripped):
+        elif previous_blank and is_heading(stripped):
             finish()
             blocks.append(Block("heading", stripped, level=1))
         else:
@@ -44,6 +44,6 @@ def parse_text(data: bytes) -> list[Block]:
     return blocks
 
 
-def _is_heading(line: str) -> bool:
+def is_heading(line: str) -> bool:
     # A short line in capitals on its own, such as EXPERIENCE.
     return line.isupper() and len(line) <= MAX_HEADING_LENGTH and not line.endswith((".", ",", ";"))

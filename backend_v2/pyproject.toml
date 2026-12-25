@@ -9,6 +9,7 @@ dependencies = [
     "markdown-it-py>=4.4.0",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings>=2.16.4",
+    "python-docx>=1.2.0",
     "python-multipart>=0.0.37",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.58.0",
