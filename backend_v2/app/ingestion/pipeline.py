@@ -74,12 +74,16 @@ async def process_document(
     this_document = (Document.owner_id == job.owner_id, Document.id == job.document_id)
 
     async with owner_session(sessions, job.owner_id) as session:
-        filename = await session.scalar(select(Document.filename).where(*this_document))
-    if filename is None:
+        row = (
+            await session.execute(
+                select(Document.filename, Document.version).where(*this_document)
+            )
+        ).one_or_none()
+    if row is None:
         return  # deleted since the job was claimed
 
-    # Version 1 is the only one until documents can be replaced.
-    file = FileRef.for_upload(job.owner_id, job.document_id, 1, filename)
+    filename, version = row
+    file = FileRef.for_upload(job.owner_id, job.document_id, version, filename)
     data = await asyncio.to_thread(_read, storage, file)
     blocks = await asyncio.to_thread(parse_file, filename, data)
     if not blocks:

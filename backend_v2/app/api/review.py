@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select, update
 
 from app.api.auth import OwnerId
-from app.api.documents import DocumentOut, _out
+from app.api.documents import DocumentOut, _out, remove_document
 from app.ingestion import queue
 from app.ingestion.parse.urls import web_url
 from app.storage.db import owner_session
@@ -149,11 +149,17 @@ async def approve_document(
         if (await queue.statuses(session, owner_id))[document_id].status != "done":
             raise HTTPException(409, "Only a document that has been processed can be approved.")
         if document.approved_at is None:
+            replaced = document.replaces_id
+            # replaces_id is cleared first: deleting the old row would otherwise
+            # take this one with it.
             await session.execute(
                 update(Document)
                 .where(Document.owner_id == owner_id, Document.id == document_id)
-                .values(approved_at=func.now())
+                .values(approved_at=func.now(), replaces_id=None)
             )
+            # A new version takes over in this same transaction.
+            if replaced:
+                await remove_document(session, request.app.state.storage, owner_id, replaced)
             await session.refresh(document)
         return await _detail(session, owner_id, document)
 

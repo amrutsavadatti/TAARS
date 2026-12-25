@@ -25,10 +25,16 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 36 | High | Excluding a passage hides it, and the facts and links sourced in it. The same information stated elsewhere, a heading in another chunk's context, or a summary can still go live. | Show the owner where else it appears | 5.1 |
-| 37 | Medium | Editing a passage doesn't update the facts taken from it. A corrected chunk can sit beside an uncorrected fact. | Flag facts whose source changed | 1.16b |
-| 38 | Medium | Processing a document again discards the owner's edits and exclusions, and withdraws approval. | Keep edits across reruns | 1.16b |
-| 39 | Medium | The owner can't correct the document type, though the PRD says they can. It affects chunking, so changing it means processing again. | Add to review, with reprocessing | 1.16b |
+| 37 | Medium | Editing a passage doesn't update the facts taken from it. A corrected chunk can sit beside an uncorrected fact. | Flag facts whose source changed | 5.x |
+| 38 | Medium | Processing a document again discards the owner's edits and exclusions, and withdraws approval. | Keep edits across reruns | 5.x |
+| 39 | Medium | The owner can't correct the document type, though the PRD says they can. It affects chunking, so changing it means processing again. | Add to review, with reprocessing | 5.x |
 | 40 | Low | Items can't be added by hand, for example a job the model missed. | Add endpoints | 5.x |
+
+## Versions (1.16b)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
+| 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 2.3 |
 
 ## Index (1.14)
 | # | Priority | Concern | Possible fix | When |
@@ -57,7 +63,7 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 19 | High | No task covers revoking or replacing API keys. A leaked key stays valid. | Add a task | Milestone 6 |
-| 20 | Low | Re-uploading a failed file returns the failed document. The owner has to delete it first, then upload again. | Retry on re-upload | 1.16b |
+| 20 | Low | Re-uploading a failed file returns the failed document. The owner has to delete it first, then upload again. | Retry on re-upload | 5.x |
 | 21 | Medium | Documents processed before a step existed are never reprocessed, so they have no type, facts or chunks. | A reprocess command | 1.17 |
 | 22 | Medium | With a missing or bad model key, the owner only sees "Processing failed unexpectedly" after 3 attempts. | Fail at startup, or a clearer message | 1.17 |
 | 23 | Medium | Model rate limits use up a job's 3 attempts. | Wait and retry without counting | 1.17 |

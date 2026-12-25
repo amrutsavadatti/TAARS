@@ -183,6 +183,7 @@ Chunk search returns the few closest matches. That works for "tell me about proj
 
 ### Updates and deletion
 - A new version of a document replaces the old one only after approval. The old version stays live until then.
+- A new version is stored as its own document that points at the one it replaces, so approving it changes the document ID. Edits and exclusions don't carry over.
 - Deleting a document removes its file, chunks, embeddings and any facts with no other source.
 - If two documents disagree, such as on dates, flag it for the owner. Don't choose silently.
 
@@ -326,6 +327,7 @@ This means the bot **can't invent a URL**. Links in the prose are limited to app
 | `GET /api/v1/documents`, `GET /api/v1/documents/{id}` | Owner | List, status, extracted content |
 | `POST /api/v1/documents/{id}/approve` | Owner | Publish reviewed content |
 | `PATCH /api/v1/documents/{id}/chunks/{id}`, `.../facts/{id}`, `.../links/{id}` | Owner | Correct or exclude one extracted item |
+| `POST /api/v1/documents/{id}/versions` | Owner | Upload a replacement; the current version stays live until it is approved |
 | `DELETE /api/v1/documents/{id}` | Owner | Delete a document and what came from it |
 | `GET /api/v1/gaps` | Owner | Questions visitors asked that couldn't be answered |
 
@@ -475,3 +477,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-24 | No v1 data will be imported (O6 → C25) |
 | 2026-12-25 | Set the upload size limit to 10 MB (section 4) |
 | 2026-12-25 | Added the review endpoints for editing and excluding items (section 8). Excluding a passage also hides the facts and links taken from it. |
+| 2026-12-25 | A new version is stored as its own document that replaces the old one on approval (sections 4 and 8) |

@@ -66,6 +66,14 @@ class Document(Base):
     __table_args__ = (
         UniqueConstraint("owner_id", "content_hash", name="uq_documents_owner_id_content_hash"),
         UniqueConstraint("id", "owner_id", name="uq_documents_id_owner_id"),
+        # A document can have one new version waiting at a time.
+        UniqueConstraint("replaces_id", name="uq_documents_replaces_id"),
+        ForeignKeyConstraint(
+            ["replaces_id", "owner_id"],
+            ["documents.id", "documents.owner_id"],
+            name="fk_documents_replaces",
+            ondelete="CASCADE",
+        ),
         CheckConstraint(
             "document_type IN ('resume', 'project', 'article', 'notes', 'other')",
             name="document_type",
@@ -80,6 +88,10 @@ class Document(Base):
     # SHA-256 of the file, to recognize a repeat upload by the same owner.
     content_hash: Mapped[str]
     size_bytes: Mapped[int]
+    # A new version is its own row, pointing at the one it replaces until it is
+    # approved. Then the old row is deleted and this is cleared.
+    replaces_id: Mapped[uuid.UUID | None]
+    version: Mapped[int] = mapped_column(server_default=text("1"))
     # Set by the pipeline. Empty until the document has been processed.
     document_type: Mapped[str | None]
     # When the owner approved it. Until then, nothing from it is shown to visitors.
