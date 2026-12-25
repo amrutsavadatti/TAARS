@@ -31,7 +31,8 @@ DATE = re.compile(r"(?i)\b(19|20)\d\d\b|\bpresent\b")
 SECTION_NAMES = {
     "summary", "profile", "about", "experience", "work experience", "employment", "education",
     "skills", "technical skills", "projects", "publications", "certifications", "awards",
-    "languages", "interests", "volunteering", "contact",
+    "languages", "interests", "volunteering", "contact", "professional experience",
+    "professional summary", "work history", "personal projects", "core skills", "key skills",
 }
 
 
