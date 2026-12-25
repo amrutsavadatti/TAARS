@@ -5,7 +5,8 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolved from this file, so the v1 .env at the repo root is never picked up.
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ENV_FILE = BACKEND_DIR / ".env"
 
 
 class Settings(BaseSettings):
@@ -21,3 +22,6 @@ class Settings(BaseSettings):
     admin_database_url: str = (
         "postgresql+psycopg://taars_admin:taars_admin@localhost:5433/taars_v2"
     )
+
+    # Where original uploads are kept on local disk.
+    upload_dir: Path = BACKEND_DIR / "data" / "uploads"
