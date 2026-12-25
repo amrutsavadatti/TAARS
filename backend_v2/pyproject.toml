@@ -1,0 +1,23 @@
+[project]
+name = "taars-backend-v2"
+version = "0.1.0"
+description = "Multi-tenant RAG backend for the TAARS portfolio assistant"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.2",
+    "pytest>=9.2.0",
+]

@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 1.1
+**Next task:** 1.2
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -24,7 +24,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 ### Foundation
 | | Task | What gets built | Done when |
 |---|---|---|---|
-| [ ] | **1.1 Project skeleton** | uv project, settings, FastAPI app with `/health`, pytest | App starts, `/health` responds, one test passes |
+| [x] | **1.1 Project skeleton** | uv project, settings, FastAPI app with `/health`, pytest | App starts, `/health` responds, one test passes |
 | [ ] | **1.2 Database** | Separate v2 database in the existing Postgres, connection code, migrations, `owners` table | One command creates the schema from nothing |
 | [ ] | **1.3 Owner keys** | `api_keys` table with hashed keys; a public chat key and a secret owner key; command to create an owner | Each key resolves to its owner; a chat key is rejected on owner endpoints |
 | [ ] | **1.4 Tenant isolation** | `documents` table, row-level security, a database session tied to one owner | With no filter in the query, Maya still can't see Sam's rows |
