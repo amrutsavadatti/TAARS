@@ -36,6 +36,13 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Source popup (2.9b)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 79 | High | The popup shows document text as written, so a cited section can show phone numbers or personal details that the answer wouldn't state. The neighbouring passages show too. | Sensitive-content flags; review before approving | 5.1 |
+| 80 | Medium | The widget has no automated tests, and has four older type errors. | Add tests when it next changes | Later |
+| 81 | Low | A fact whose text is in no passage opens as "not available". | Fall back to the fact's own source line | Later |
+
 ## Chat endpoint (2.9)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|

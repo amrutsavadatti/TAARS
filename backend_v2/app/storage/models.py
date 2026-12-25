@@ -265,8 +265,10 @@ class Message(Base):
     question: Mapped[str]
     answer: Mapped[str]
     status: Mapped[str]
-    # IDs of the chunks, facts and links the answer used.
+    # IDs of the chunks, facts and links research found for the answer.
     evidence: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
+    # The ones the answer cited. A visitor may open these.
+    cited: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid), server_default=text("'{}'"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

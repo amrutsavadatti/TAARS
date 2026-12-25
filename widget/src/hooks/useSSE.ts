@@ -37,6 +37,15 @@ export interface AnswerEvidence {
   quote: string;
 }
 
+/** A cited source that can be opened. Only backend_v2 sends these. */
+export interface AnswerSource {
+  label: string;
+  id: string;
+  type: "chunk" | "fact" | "link";
+  title: string;
+  url: string | null;
+}
+
 export interface AnswerMetadata {
   status: "SUPPORTED" | "PARTIAL" | "UNANSWERABLE";
   evidence: AnswerEvidence[];
@@ -58,6 +67,8 @@ interface UseSSEOptions {
   onGate: (payload: GatePayload) => void;
   /** Called once retrieval and grounding metadata is available */
   onMetadata: (payload: AnswerMetadata) => void;
+  /** Called with the cited sources, if the server sends them */
+  onSources: (sources: AnswerSource[]) => void;
   /** Called on network/parse errors */
   onError: (msg: string) => void;
 }
@@ -150,6 +161,15 @@ export function useSSE(opts: UseSSEOptions) {
           es.close();
           esRef.current = null;
           setState("error");
+        }
+      });
+
+      es.addEventListener("answer_sources", (event: Event) => {
+        const me = event as MessageEvent;
+        try {
+          opts.onSources(JSON.parse(me.data) as AnswerSource[]);
+        } catch {
+          // The answer still stands; its sources just can't be opened.
         }
       });
 

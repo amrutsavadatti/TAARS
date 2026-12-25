@@ -27,6 +27,7 @@ class Turn:
     answer: str
     status: Status
     evidence: tuple[uuid.UUID, ...]
+    cited: tuple[uuid.UUID, ...] = ()
 
 
 def _check(session_id: str) -> None:
@@ -62,6 +63,7 @@ async def save_turn(
                 answer=turn.answer,
                 status=turn.status,
                 evidence=list(turn.evidence),
+                cited=list(turn.cited),
             )
         )
 
@@ -87,6 +89,30 @@ async def load_history(
             .limit(limit)
         )
         newest_first = [
-            Turn(m.question, m.answer, m.status, tuple(m.evidence)) for m in messages
+            Turn(m.question, m.answer, m.status, tuple(m.evidence), tuple(m.cited))
+            for m in messages
         ]
     return newest_first[::-1]
+
+
+async def was_cited(
+    sessions: async_sessionmaker[AsyncSession],
+    owner_id: uuid.UUID,
+    session_id: str,
+    source_id: uuid.UUID,
+) -> bool:
+    """Whether an answer in this conversation cited the source."""
+    _check(session_id)
+    async with owner_session(sessions, owner_id) as session:
+        found = await session.scalar(
+            select(Message.id)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.owner_id == owner_id,
+                Conversation.owner_id == owner_id,
+                Conversation.session_id == session_id,
+                Message.cited.contains([source_id]),
+            )
+            .limit(1)
+        )
+    return found is not None

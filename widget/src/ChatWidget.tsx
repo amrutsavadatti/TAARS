@@ -14,10 +14,11 @@
  */
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { MessageList, type Message } from "./components/MessageList";
+import { SourcePopup } from "./components/SourcePopup";
 import { SuggestedQuestions } from "./components/SuggestedQuestions";
 import { IdentityGateScreen } from "./components/IdentityGateScreen";
 import { RateLimitScreen } from "./components/RateLimitScreen";
-import { useSSE, type AnswerMetadata, type GatePayload } from "./hooks/useSSE";
+import { useSSE, type AnswerMetadata, type AnswerSource, type GatePayload } from "./hooks/useSSE";
 import {
   getSessionId,
   getSavedEmail,
@@ -44,6 +45,7 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
   const sessionId = useRef(getSessionId()).current;
 
   // --- UI state ---
+  const [openSource, setOpenSource] = useState<AnswerSource | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [screen, setScreen] = useState<Screen>("chat");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -104,6 +106,13 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
             snapshotVersion: metadata.snapshot_version,
           },
         ];
+      });
+    },
+    onSources: (sources) => {
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (!last || last.role !== "assistant") return prev;
+        return [...prev.slice(0, -1), { ...last, sources }];
       });
     },
     onError: (msg) => {
@@ -242,6 +251,16 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
             </button>
           </div>
 
+          {openSource && (
+            <SourcePopup
+              source={openSource}
+              baseUrl={config.baseUrl}
+              apiKey={config.apiKey}
+              sessionId={sessionId}
+              onClose={() => setOpenSource(null)}
+            />
+          )}
+
           {/* Screen routing */}
           {screen === "rate_limit" && gatePayload ? (
             <RateLimitScreen
@@ -268,7 +287,11 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
           ) : (
             <>
               {/* Messages */}
-              <MessageList messages={messages} greeting={config.greeting} />
+              <MessageList
+                messages={messages}
+                greeting={config.greeting}
+                onOpenSource={setOpenSource}
+              />
 
               {/* Suggested questions (hidden after first message) */}
               {showSuggestions && (

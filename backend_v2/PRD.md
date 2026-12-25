@@ -327,6 +327,7 @@ This means the bot **can't invent a URL**. Links in the prose are limited to app
 |---|---|---|
 | `GET /api/v1/chat/stream` | Widget key | Existing widget contract |
 | `POST /api/v1/chat/stream` | Widget key | Long input such as job descriptions |
+| `GET /api/v1/chat/sources/{id}` | Widget key | The section behind a source that was cited in this conversation |
 | `POST /api/v1/documents` | Owner | Upload |
 | `GET /api/v1/documents`, `GET /api/v1/documents/{id}` | Owner | List, status, extracted content |
 | `POST /api/v1/documents/{id}/approve` | Owner | Publish reviewed content |
@@ -489,3 +490,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Defined question types (section 5), added owner settings to the state and the settings endpoints (sections 5 and 8) |
 | 2026-12-25 | In `compose`, refusals, gaps and failures are worded by code, after the model's text (section 5) |
 | 2026-12-25 | Sources carry no quoted text; a popup showing only the cited section is task 2.9b. Citation markers stay visible (section 8) |
+| 2026-12-25 | Added the sources endpoint; turns record which items were cited (section 8) |

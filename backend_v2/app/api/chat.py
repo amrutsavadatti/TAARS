@@ -4,6 +4,8 @@
     event: answer_metadata             status and sources
     event: answer_sources              the cited sources with their URLs
     data: [DONE]
+
+A source the answer cited can then be opened, to show the passage behind it.
 """
 
 import json
@@ -12,13 +14,14 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.api.auth import ChatOwnerId
 from app.graph.build import graph
 from app.graph.state import ChatContext, Source
-from app.storage.conversations import MAX_SESSION_ID_LENGTH
+from app.retrieval.passages import Section, open_source
+from app.storage.conversations import MAX_SESSION_ID_LENGTH, was_cited
 
 logger = logging.getLogger(__name__)
 
@@ -115,3 +118,22 @@ async def stream(
             "X-Session-Id": session_id,
         },
     )
+
+
+@router.get("/sources/{source_id}")
+async def source(
+    request: Request,
+    response: Response,
+    owner_id: ChatOwnerId,
+    source_id: uuid.UUID,
+    session_id: Annotated[str, Query(min_length=1, max_length=MAX_SESSION_ID_LENGTH)],
+) -> Section:
+    """Only what this conversation was shown, so documents can't be browsed."""
+    sessions = request.app.state.sessions
+    section = None
+    if await was_cited(sessions, owner_id, session_id, source_id):
+        section = await open_source(sessions, owner_id, source_id)
+    if section is None:  # one reply for every reason, so nothing is given away
+        raise HTTPException(status_code=404, detail="That source isn't available.")
+    response.headers["Cache-Control"] = "no-store"  # the owner may withdraw it
+    return section

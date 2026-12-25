@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import type { AnswerEvidence } from "../hooks/useSSE";
+import type { AnswerEvidence, AnswerSource } from "../hooks/useSSE";
+import { webUrl } from "./SourcePopup";
 
 export interface Message {
   id: string;
@@ -10,12 +11,41 @@ export interface Message {
   streaming?: boolean;
   status?: "SUPPORTED" | "PARTIAL" | "UNANSWERABLE";
   evidence?: AnswerEvidence[];
+  sources?: AnswerSource[];
   snapshotVersion?: number;
 }
 
 interface Props {
   messages: Message[];
   greeting: string;
+  onOpenSource: (source: AnswerSource) => void;
+}
+
+/** A source's title: opens its section, or its address if it is only a link. */
+function SourceTitle({
+  evidence,
+  source,
+  onOpen,
+}: {
+  evidence: AnswerEvidence;
+  source: AnswerSource | undefined;
+  onOpen: (source: AnswerSource) => void;
+}) {
+  if (!source) return <strong>{evidence.title}</strong>;
+  if (source.type !== "link") {
+    return (
+      <button type="button" className="source-open" onClick={() => onOpen(source)}>
+        {evidence.title}
+      </button>
+    );
+  }
+  const url = webUrl(source.url);
+  if (!url) return <strong>{evidence.title}</strong>;
+  return (
+    <a className="source-open" href={url} target="_blank" rel="noopener noreferrer">
+      {evidence.title} ↗
+    </a>
+  );
 }
 
 /** Typing indicator shown while assistant is streaming a new message */
@@ -31,7 +61,7 @@ function TypingIndicator() {
   );
 }
 
-export function MessageList({ messages, greeting }: Props) {
+export function MessageList({ messages, greeting, onOpenSource }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom whenever messages change
@@ -72,11 +102,17 @@ export function MessageList({ messages, greeting }: Props) {
                     <div className="evidence-list">
                       {msg.evidence.map((evidence) => (
                         <div className="evidence-item" key={`${evidence.source_type}:${evidence.source_id}`}>
-                          <span className="evidence-type">
-                            {evidence.source_type.replace("_", " ")}
-                          </span>
-                          <strong>{evidence.title}</strong>
-                          <p>{evidence.quote}</p>
+                          {!msg.sources && (
+                            <span className="evidence-type">
+                              {evidence.source_type.replace("_", " ")}
+                            </span>
+                          )}
+                          <SourceTitle
+                            evidence={evidence}
+                            source={msg.sources?.find((s) => s.id === evidence.source_id)}
+                            onOpen={onOpenSource}
+                          />
+                          {evidence.quote && <p>{evidence.quote}</p>}
                         </div>
                       ))}
                     </div>
