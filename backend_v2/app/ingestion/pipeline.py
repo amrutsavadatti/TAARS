@@ -94,9 +94,11 @@ async def process_document(
     async with owner_session(sessions, job.owner_id) as session:
         # New content hasn't been reviewed, so any earlier approval is withdrawn.
         # This also locks the row, so an approval can't slip in between.
-        await session.execute(
+        updated = await session.execute(
             update(Document)
             .where(*this_document)
             .values(document_type=document_type, approved_at=None)
         )
+        if updated.rowcount == 0:
+            return  # deleted while it was being processed
         await _save(session, job, found, chunks, vectors)

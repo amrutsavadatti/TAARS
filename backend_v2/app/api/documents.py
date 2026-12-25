@@ -1,4 +1,4 @@
-"""Upload and list an owner's documents. All endpoints need the owner key."""
+"""Upload, list and delete an owner's documents. All endpoints need the owner key."""
 
 import asyncio
 import hashlib
@@ -7,7 +7,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from starlette.datastructures import UploadFile
 
@@ -159,3 +159,23 @@ async def list_documents(request: Request, owner_id: OwnerId) -> list[DocumentOu
         )
         statuses = await queue.statuses(session, owner_id)
         return [_out(document, statuses[document.id]) for document in documents]
+
+
+@router.delete("/{document_id}", status_code=204)
+async def delete_document(request: Request, document_id: uuid.UUID, owner_id: OwnerId) -> None:
+    """Remove a document, its file, and everything taken from it."""
+    async with owner_session(request.app.state.sessions, owner_id) as session:
+        this_document = (Document.owner_id == owner_id, Document.id == document_id)
+        # Locked, so a job that is just finishing can't add anything afterwards.
+        filename = await session.scalar(
+            select(Document.filename).where(*this_document).with_for_update()
+        )
+        # The same answer for a missing document and another owner's document.
+        if filename is None:
+            raise HTTPException(404, "Document not found.")
+        # The database removes the jobs, facts, links and chunks along with it.
+        await session.execute(delete(Document).where(*this_document))
+        # Deleted before the transaction commits: if this fails, the document
+        # stays and can be deleted again, and no file is left without one.
+        file = FileRef.for_upload(owner_id, document_id, 1, filename)
+        await asyncio.to_thread(request.app.state.storage.delete, file)
