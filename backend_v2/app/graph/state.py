@@ -1,0 +1,79 @@
+"""What flows through the answer graph.
+
+The owner ID is not in the state. The server passes it as runtime context, so
+no step, and no model reply, can change whose data is read.
+"""
+
+import operator
+import uuid
+from dataclasses import dataclass
+from typing import Annotated, Literal, TypedDict
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.storage.conversations import Status, Turn
+
+Scope = Literal[
+    "career", "job_fit", "vibe", "logistics", "protected", "unrelated", "manipulation"
+]
+# Logistics depends on an owner setting, which arrives with the scope policy.
+IN_SCOPE: tuple[Scope, ...] = ("career", "job_fit", "vibe")
+
+# How well the evidence covers a part. "failed" means it couldn't be checked.
+Verdict = Literal["enough", "partial", "none", "failed"]
+
+
+@dataclass(frozen=True)
+class ChatContext:
+    """Set by the server for each request, and read-only inside the graph."""
+
+    owner_id: uuid.UUID  # from the API key, never from the visitor or a model
+    sessions: async_sessionmaker[AsyncSession]
+
+
+@dataclass(frozen=True)
+class QuestionPart:
+    text: str
+    scope: Scope = "career"
+
+    @property
+    def in_scope(self) -> bool:
+        return self.scope in IN_SCOPE
+
+
+@dataclass(frozen=True)
+class PartResult:
+    index: int  # the part's position, since branches can finish in any order
+    verdict: Verdict
+    evidence: tuple[uuid.UUID, ...] = ()
+
+
+@dataclass(frozen=True)
+class Source:
+    id: uuid.UUID
+    title: str
+    url: str
+
+
+class ChatInput(TypedDict):
+    session_id: str
+    question: str
+
+
+class ChatOutput(TypedDict):
+    answer: str
+    sources: list[Source]
+    status: Status
+
+
+class ChatState(ChatInput, ChatOutput):
+    history: list[Turn]
+    parts: list[QuestionPart]
+    results: Annotated[list[PartResult], operator.add]  # merged from the branches
+
+
+class ResearchInput(TypedDict):
+    """What one research branch is given."""
+
+    index: int
+    part: QuestionPart

@@ -36,6 +36,12 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Answer graph (2.4)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 53 | Medium | Parts beyond the limit of 6 are dropped without telling the visitor. | Say which parts weren't covered | 2.7 |
+| 54 | Medium | If saving the turn fails, the whole run fails, even after the answer is written. With streaming the visitor would already have seen it. | Log the failure and return the answer | 2.9 |
+
 ## Conversations (2.3)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|

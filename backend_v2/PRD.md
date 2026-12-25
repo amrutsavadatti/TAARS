@@ -220,7 +220,6 @@ finalize → END
 ### State
 ```python
 class ChatState(TypedDict):
-    owner_id: str
     session_id: str
     question: str
     history: list[Turn]
@@ -230,6 +229,8 @@ class ChatState(TypedDict):
     sources: list[Source]
     status: Literal["SUPPORTED", "PARTIAL", "UNANSWERABLE"]
 ```
+
+The owner ID is not part of the state. The server passes it as LangGraph runtime context (see Tools), so no step or model reply can change it.
 
 ### Rules
 - **Hybrid search:** combine vector and keyword results. Vector search handles paraphrases; keyword search handles exact names such as "FastAPI".
@@ -478,3 +479,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Set the upload size limit to 10 MB (section 4) |
 | 2026-12-25 | Added the review endpoints for editing and excluding items (section 8). Excluding a passage also hides the facts and links taken from it. |
 | 2026-12-25 | A new version is stored as its own document that replaces the old one on approval (sections 4 and 8) |
+| 2026-12-25 | Removed `owner_id` from the graph state; it is passed only as runtime context (section 5) |
