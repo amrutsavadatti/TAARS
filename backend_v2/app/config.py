@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolved from this file, so the v1 .env at the repo root is never picked up.
@@ -34,3 +35,13 @@ class Settings(BaseSettings):
     ingestion_poll_seconds: float = 1.0
     # The wait before a retry, multiplied by the number of attempts so far.
     ingestion_retry_seconds: float = 30.0
+
+    # Any OpenAI-compatible provider. To use another, change these three.
+    llm_base_url: str = "https://integrate.api.nvidia.com/v1"
+    llm_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    llm_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("llm_api_key", "nvidia_api_key")
+    )
+    # The development model reasons by default, which is slow and not needed to
+    # label a document. Set to empty for a model that doesn't take this field.
+    llm_reasoning_effort: str | None = "none"

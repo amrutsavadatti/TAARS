@@ -1,10 +1,21 @@
-"""What happens to one document. It knows nothing about queues or processes."""
+"""What happens to one document. It knows nothing about queues or processes.
 
-import logging
+Each step replaces its own earlier output, so running a job again is safe.
+"""
+
+import asyncio
 import uuid
 from dataclasses import dataclass
 
-logger = logging.getLogger(__name__)
+from sqlalchemy import select, update
+
+from app.ingestion.classify import classify
+from app.ingestion.errors import PermanentError
+from app.ingestion.parse import parse_file
+from app.llm import LLMClient
+from app.storage.db import owner_session
+from app.storage.files import FileRef, FileStorage
+from app.storage.models import Document
 
 
 @dataclass(frozen=True)
@@ -15,6 +26,31 @@ class Job:
     attempts: int
 
 
-async def process_document(job: Job) -> None:
-    """Placeholder: parsing and the later steps are added from task 1.8."""
-    logger.info("No processing steps yet for document %s", job.document_id)
+def _read(storage: FileStorage, file: FileRef) -> bytes:
+    with storage.open(file) as source:
+        return source.read()
+
+
+async def process_document(job: Job, sessions, storage: FileStorage, llm: LLMClient) -> None:
+    """Parse and classify. Chunking and the later steps come in later tasks."""
+    this_document = (Document.owner_id == job.owner_id, Document.id == job.document_id)
+
+    async with owner_session(sessions, job.owner_id) as session:
+        filename = await session.scalar(select(Document.filename).where(*this_document))
+    if filename is None:
+        return  # deleted since the job was claimed
+
+    # Version 1 is the only one until documents can be replaced.
+    file = FileRef.for_upload(job.owner_id, job.document_id, 1, filename)
+    data = await asyncio.to_thread(_read, storage, file)
+    blocks = await asyncio.to_thread(parse_file, filename, data)
+    if not blocks:
+        raise PermanentError("No text was found in this file.")
+
+    # No transaction is open while waiting for the model.
+    document_type = await classify(llm, filename, blocks)
+
+    async with owner_session(sessions, job.owner_id) as session:
+        await session.execute(
+            update(Document).where(*this_document).values(document_type=document_type)
+        )

@@ -12,6 +12,7 @@ from app import main
 from app.keys import NewOwner, create_owner
 from app.storage.db import create_engine as create_async_engine
 from app.storage.db import create_session_factory
+from tests.fakes import FakeLLM
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -30,6 +31,12 @@ def no_job_loop(monkeypatch):
     Without this, a test would work through the development database's queue.
     """
     monkeypatch.setattr(main.settings, "ingestion_mode", "external")
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch):
+    """The app gets a fake model, so no test can call a real one."""
+    monkeypatch.setattr(main, "create_llm", lambda settings: FakeLLM("notes"))
 
 
 @pytest.fixture(scope="session")

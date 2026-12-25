@@ -9,6 +9,8 @@ from fastapi import FastAPI
 from app.api import documents
 from app.config import Settings
 from app.ingestion import pipeline, runner
+from app.ingestion.pipeline import Job
+from app.llm import create_llm
 from app.storage.db import create_engine, create_session_factory
 from app.storage.files import LocalFileStorage
 
@@ -25,10 +27,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     job_loop = None
     if settings.ingestion_mode == "embedded":
+        llm = create_llm(settings)
+
+        async def process(job: Job) -> None:
+            await pipeline.process_document(job, app.state.sessions, app.state.storage, llm)
+
         job_loop = asyncio.create_task(
             runner.run_forever(
                 app.state.sessions,
-                pipeline.process_document,
+                process,
                 poll_seconds=settings.ingestion_poll_seconds,
                 retry_seconds=settings.ingestion_retry_seconds,
             )

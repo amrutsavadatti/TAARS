@@ -43,6 +43,7 @@ class DocumentOut(BaseModel):
     id: uuid.UUID
     filename: str
     size_bytes: int
+    document_type: str | None  # set once processed
     status: str
     error: str | None  # set when processing has failed
     created_at: datetime
@@ -57,6 +58,7 @@ def _out(document: Document, job: queue.JobStatus) -> DocumentOut:
         id=document.id,
         filename=document.filename,
         size_bytes=document.size_bytes,
+        document_type=document.document_type,
         status=job.status,
         error=job.error,
         created_at=document.created_at,

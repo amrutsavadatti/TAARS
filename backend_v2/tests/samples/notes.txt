@@ -1,0 +1,6 @@
+notes, tuesday
+
+- ask about the flaky login test
+- try pgvector exact search first
+- book dentist??
+- idea: cache the report query

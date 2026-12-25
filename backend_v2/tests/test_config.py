@@ -9,3 +9,15 @@ def test_reads_env_file_and_ignores_unknown_keys(tmp_path, monkeypatch):
     settings = Settings(_env_file=env_file)
 
     assert settings.app_name == "Test App"
+
+
+def test_the_llm_key_can_be_named_for_the_provider(tmp_path, monkeypatch):
+    for name in ("LLM_API_KEY", "NVIDIA_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("NVIDIA_API_KEY=made-up\n")
+
+    key = Settings(_env_file=env_file).llm_api_key
+
+    assert key.get_secret_value() == "made-up"
+    assert "made-up" not in repr(key)

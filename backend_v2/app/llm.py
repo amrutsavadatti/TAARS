@@ -1,0 +1,47 @@
+"""The language model, behind a small interface so it can be swapped or faked."""
+
+from typing import Protocol
+
+from langchain_openai import ChatOpenAI
+
+from app.config import Settings
+
+
+class LLMClient(Protocol):
+    async def complete(self, system: str, user: str) -> str:
+        """One reply to one message."""
+
+
+class OpenAICompatibleLLM:
+    """NVIDIA in development. OpenRouter and others speak the same API."""
+
+    def __init__(
+        self, base_url: str, model: str, api_key: str, reasoning_effort: str | None
+    ) -> None:
+        self.api_key = api_key
+        # Without a key, ChatOpenAI would fall back to OPENAI_API_KEY and send
+        # that key to this provider. So no client is made.
+        self.chat = None
+        if api_key:
+            self.chat = ChatOpenAI(
+                base_url=base_url,
+                model=model,
+                api_key=api_key,
+                reasoning_effort=reasoning_effort or None,
+                temperature=0,
+                timeout=60,
+                max_retries=2,
+            )
+
+    async def complete(self, system: str, user: str) -> str:
+        if self.chat is None:
+            raise RuntimeError("Set NVIDIA_API_KEY in backend_v2/.env to call the model.")
+        response = await self.chat.ainvoke([("system", system), ("human", user)])
+        return str(response.text)
+
+
+def create_llm(settings: Settings) -> LLMClient:
+    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
+    return OpenAICompatibleLLM(
+        settings.llm_base_url, settings.llm_model, key, settings.llm_reasoning_effort
+    )

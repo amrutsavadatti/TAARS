@@ -78,7 +78,7 @@ def processor(*errors):
     remaining = list(errors)
     seen = []
 
-    async def process(job):
+    async def process(job, *_):
         seen.append(job)
         if remaining:
             raise remaining.pop(0)
@@ -277,7 +277,7 @@ def test_the_owner_sees_why_a_job_failed(embedded_app, owner, monkeypatch):
 
 
 def test_a_job_survives_a_restart(embedded_app, owner, monkeypatch):
-    async def never_finishes(job):
+    async def never_finishes(job, *_):
         await asyncio.sleep(60)
 
     with monkeypatch.context() as patch:
@@ -292,3 +292,26 @@ def test_a_job_survives_a_restart(embedded_app, owner, monkeypatch):
         wait_for_status(client, owner, document_id, "done")
 
     assert job_row(document_id) == ("done", 2, None)
+
+
+def test_an_upload_is_given_a_document_type(embedded_app, owner):
+    with TestClient(main.app) as client:
+        document_id = upload(client, owner)
+
+        body = wait_for_status(client, owner, document_id, "done")
+
+    assert body["document_type"] == "notes"
+
+
+def test_a_file_without_text_fails_with_a_reason(embedded_app, owner):
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/v1/documents",
+            headers={"X-API-Key": owner.owner_key},
+            files={"file": ("empty.md", b"<!-- nothing to see -->")},
+        )
+
+        body = wait_for_status(client, owner, response.json()["id"], "failed")
+
+    assert body["error"] == "No text was found in this file."
+    assert body["document_type"] is None

@@ -56,6 +56,10 @@ class Document(Base):
     __table_args__ = (
         UniqueConstraint("owner_id", "content_hash", name="uq_documents_owner_id_content_hash"),
         UniqueConstraint("id", "owner_id", name="uq_documents_id_owner_id"),
+        CheckConstraint(
+            "document_type IN ('resume', 'project', 'article', 'notes', 'other')",
+            name="document_type",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
@@ -66,6 +70,8 @@ class Document(Base):
     # SHA-256 of the file, to recognize a repeat upload by the same owner.
     content_hash: Mapped[str]
     size_bytes: Mapped[int]
+    # Set by the pipeline. Empty until the document has been processed.
+    document_type: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
