@@ -1,4 +1,3 @@
-import asyncio
 import re
 
 import pytest
@@ -10,21 +9,8 @@ from sqlalchemy.exc import ProgrammingError
 from app import create_owner as create_owner_command
 from app import main
 from app.api.auth import ChatOwnerId, OwnerId
-from app.keys import NewOwner, create_owner, hash_key
-from app.storage.db import create_engine as create_async_engine
-from app.storage.db import create_session_factory
-from tests.conftest import ADMIN_URL, APP_URL
-
-
-def make_owner(name: str) -> NewOwner:
-    async def create() -> NewOwner:
-        engine = create_async_engine(ADMIN_URL)
-        async with create_session_factory(engine).begin() as session:
-            owner = await create_owner(session, name)
-        await engine.dispose()
-        return owner
-
-    return asyncio.run(create())
+from app.keys import NewOwner, hash_key
+from tests.conftest import ADMIN_URL, APP_URL, make_owner
 
 
 @pytest.fixture(scope="module")

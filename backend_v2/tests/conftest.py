@@ -1,11 +1,16 @@
 """Database fixtures. Tests that use them need `docker compose up -d --wait`."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
+
+from app.keys import NewOwner, create_owner
+from app.storage.db import create_engine as create_async_engine
+from app.storage.db import create_session_factory
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -34,3 +39,14 @@ def alembic_config() -> Config:
 @pytest.fixture(scope="session")
 def migrated_db(alembic_config: Config) -> None:
     command.upgrade(alembic_config, "head")
+
+
+def make_owner(name: str) -> NewOwner:
+    async def create() -> NewOwner:
+        engine = create_async_engine(ADMIN_URL)
+        async with create_session_factory(engine).begin() as session:
+            owner = await create_owner(session, name)
+        await engine.dispose()
+        return owner
+
+    return asyncio.run(create())
