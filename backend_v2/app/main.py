@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from app.api import documents
 from app.config import Settings
+from app.embeddings import create_embedder
 from app.ingestion import pipeline, runner
 from app.ingestion.pipeline import Job
 from app.llm import create_llm
@@ -28,9 +29,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     job_loop = None
     if settings.ingestion_mode == "embedded":
         llm = create_llm(settings)
+        embedder = create_embedder(settings)
 
         async def process(job: Job) -> None:
-            await pipeline.process_document(job, app.state.sessions, app.state.storage, llm)
+            await pipeline.process_document(
+                job, app.state.sessions, app.state.storage, llm, embedder
+            )
 
         job_loop = asyncio.create_task(
             runner.run_forever(

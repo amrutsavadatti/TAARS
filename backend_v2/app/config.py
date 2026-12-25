@@ -45,3 +45,10 @@ class Settings(BaseSettings):
     # The development model reasons by default, which is slow and not needed to
     # label a document. Set to empty for a model that doesn't take this field.
     llm_reasoning_effort: str | None = "none"
+
+    # Changing the model means a migration if the size differs, and re-indexing everything.
+    embedding_base_url: str = "https://api.openai.com/v1"
+    embedding_model: str = "text-embedding-3-small"
+    embedding_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("embedding_api_key", "openai_api_key")
+    )

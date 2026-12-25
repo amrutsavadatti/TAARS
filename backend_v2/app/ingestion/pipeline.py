@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass
 
 from sqlalchemy import delete, select, update
 
+from app.embeddings import Embedder
+from app.ingestion.chunk import Chunk, chunk_document
 from app.ingestion.classify import classify
 from app.ingestion.errors import PermanentError
 from app.ingestion.extract import Extracted, extract
@@ -16,7 +18,7 @@ from app.ingestion.parse import parse_file
 from app.llm import LLMClient
 from app.storage.db import owner_session
 from app.storage.files import FileRef, FileStorage
-from app.storage.models import Document, Fact, Link
+from app.storage.models import Document, Fact, Link, StoredChunk
 
 
 @dataclass(frozen=True)
@@ -32,9 +34,11 @@ def _read(storage: FileStorage, file: FileRef) -> bytes:
         return source.read()
 
 
-async def _save(session, job: Job, found: Extracted) -> None:
-    """Replace this document's facts and links."""
-    for model in (Link, Fact):
+async def _save(
+    session, job: Job, found: Extracted, chunks: list[Chunk], vectors: list[list[float]]
+) -> None:
+    """Replace this document's facts, links and chunks."""
+    for model in (Link, Fact, StoredChunk):
         await session.execute(
             delete(model).where(
                 model.owner_id == job.owner_id, model.document_id == job.document_id
@@ -48,10 +52,25 @@ async def _save(session, job: Job, found: Extracted) -> None:
         values = asdict(link)
         at = values.pop("fact")
         session.add(Link(**mine, **values, fact_id=None if at is None else facts[at].id))
+    session.add_all(
+        StoredChunk(
+            **mine,
+            position=position,
+            context=chunk.context,
+            content=chunk.text,
+            page=chunk.page,
+            first_block=chunk.first_block,
+            last_block=chunk.last_block,
+            embedding=vector,
+        )
+        for position, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
+    )
 
 
-async def process_document(job: Job, sessions, storage: FileStorage, llm: LLMClient) -> None:
-    """Parse, classify and extract. Indexing and review come in later tasks."""
+async def process_document(
+    job: Job, sessions, storage: FileStorage, llm: LLMClient, embedder: Embedder
+) -> None:
+    """Parse, classify, extract and index. Review comes in a later task."""
     this_document = (Document.owner_id == job.owner_id, Document.id == job.document_id)
 
     async with owner_session(sessions, job.owner_id) as session:
@@ -69,9 +88,11 @@ async def process_document(job: Job, sessions, storage: FileStorage, llm: LLMCli
     # No transaction is open while waiting for the model.
     document_type = await classify(llm, filename, blocks)
     found = await extract(llm, blocks, document_type, filename)
+    chunks = chunk_document(blocks, document_type, filename)
+    vectors = await embedder.embed([chunk.embedding_text for chunk in chunks])
 
     async with owner_session(sessions, job.owner_id) as session:
         await session.execute(
             update(Document).where(*this_document).values(document_type=document_type)
         )
-        await _save(session, job, found)
+        await _save(session, job, found, chunks, vectors)

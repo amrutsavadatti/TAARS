@@ -21,13 +21,19 @@ When one is resolved, delete its row. Git keeps the history.
 | 31 | Low | Dates written as `'21` or in another language are dropped, and a month in a range such as "Jun - Aug 2021" is reduced to the year. | Read more date formats | 4.3 |
 | 32 | Low | A shortened title still passes: "Engineer" is found inside "Senior Engineer". | Compare with the whole title line | 4.3 |
 
+## Index (1.14)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 33 | Medium | Chunks don't record which model made their vector. Changing to another model of the same size would silently mix vectors that can't be compared. | Store the model name, and search only matching chunks | Before changing models |
+| 34 | Medium | Keyword search uses English word rules and handles names such as `C++` and `C#` poorly. | Exact skill matching with aliases (PRD section 5) | 2.1 |
+| 35 | Low | A retry after a late failure calls every model again, including embeddings. | Save each step's result | 6.5 |
+
 ## Chunking (1.12)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 10 | Medium | Jobs without headings are separated by guesswork (a paragraph after bullets, or a second dated line). Unusual layouts can merge or split entries. | Test more real exports | 4.3 |
 | 11 | Medium | Resume section titles are recognized from a fixed English list. Others, such as "Where I've worked", are missed. | Extend the list, or let the model label titles | 4.3 |
 | 12 | Low | In Word files without a styled name, chunk context uses the filename. | Treat a resume's first line as the name | 4.3 |
-| 13 | Low | Chunk size is estimated as 4 characters per token. | Count tokens, if the embedding model needs it | 1.14 |
 
 ## Parsing (1.8 to 1.10)
 | # | Priority | Concern | Possible fix | When |
@@ -43,7 +49,7 @@ When one is resolved, delete its row. Git keeps the history.
 |---|---|---|---|---|
 | 19 | High | No task covers revoking or replacing API keys. A leaked key stays valid. | Add a task | Milestone 6 |
 | 20 | Medium | Re-uploading a failed file returns the failed document, so it can't be retried. | Retry on re-upload, or delete | 1.16 |
-| 21 | Medium | Documents processed before a step existed are never reprocessed, so they have no type or facts. | A reprocess command | 1.15 |
+| 21 | Medium | Documents processed before a step existed are never reprocessed, so they have no type, facts or chunks. | A reprocess command | 1.15 |
 | 22 | Medium | With a missing or bad model key, the owner only sees "Processing failed unexpectedly" after 3 attempts. | Fail at startup, or a clearer message | 1.17 |
 | 23 | Medium | Model rate limits use up a job's 3 attempts. | Wait and retry without counting | 1.17 |
 | 24 | Low | A crash between saving a file and writing its row leaves an unused file on disk. | Cleanup command | 1.16 |
@@ -53,6 +59,6 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 26 | High | Nothing stops a real document being uploaded and sent to a free model. The rule that they get made-up documents only is not enforced. | Paid models | 6.4 |
-| 27 | High | The NVIDIA and OpenRouter keys were pasted into a chat session. | Replace both keys | Soon |
+| 27 | High | The NVIDIA, OpenRouter and OpenAI keys were pasted into a chat session. The OpenAI key can spend money. | Replace all three, and set a spending limit on the OpenAI project | Soon |
 | 28 | Low | The OpenRouter key expires on 2027-01-18, and the reranker needs it. | New key | 4.1 |
 | 29 | Low | LangSmith settings are in `.env`, but nothing passes them to LangChain (PRD C18). | Wire up tracing | 2.11 |

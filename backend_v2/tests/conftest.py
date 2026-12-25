@@ -12,7 +12,7 @@ from app import main
 from app.keys import NewOwner, create_owner
 from app.storage.db import create_engine as create_async_engine
 from app.storage.db import create_session_factory
-from tests.fakes import FakeLLM
+from tests.fakes import FakeEmbedder, FakeLLM
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -34,9 +34,10 @@ def no_job_loop(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_real_llm(monkeypatch):
-    """The app gets a fake model, so no test can call a real one."""
+def no_real_models(monkeypatch):
+    """The app gets fake models, so no test can call a real one."""
     monkeypatch.setattr(main, "create_llm", lambda settings: FakeLLM("notes"))
+    monkeypatch.setattr(main, "create_embedder", lambda settings: FakeEmbedder())
 
 
 @pytest.fixture(scope="session")

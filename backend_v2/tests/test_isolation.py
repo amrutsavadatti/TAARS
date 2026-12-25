@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError, InvalidRequestError, ProgrammingError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.storage.db import create_session_factory, owner_session
-from app.storage.models import Document, Fact, Link
+from app.storage.models import EMBEDDING_DIMENSIONS, Document, Fact, Link, StoredChunk
 from tests.conftest import ADMIN_URL, APP_URL, make_owner
 
 
@@ -267,3 +267,27 @@ def test_a_fact_or_link_cannot_point_at_another_owners_rows(owners):
     for scenario in (fact_on_sams_document, link_to_sams_fact):
         with pytest.raises(IntegrityError, match="foreign key"):
             run(scenario)
+
+
+def new_chunk(owner_id: uuid.UUID, document_id: uuid.UUID) -> StoredChunk:
+    return StoredChunk(
+        owner_id=owner_id, document_id=document_id, position=0, context="Notes: n",
+        content="Python", first_block=0, last_block=0,
+        embedding=[1.0] * EMBEDDING_DIMENSIONS,
+    )
+
+
+def test_chunks_are_private_to_their_owner(owners):
+    async def scenario(sessions):
+        async with owner_session(sessions, owners.sam) as session:
+            document_id = await session.scalar(select(Document.id))
+            session.add(new_chunk(owners.sam, document_id))
+        async with owner_session(sessions, owners.maya) as session:
+            assert list(await session.scalars(select(StoredChunk))) == []
+            # Nor can one be attached to another owner's document.
+            planted = new_chunk(owners.maya, document_id)
+            planted.position = 1  # a free position, so only the ownership check can fail
+            session.add(planted)
+
+    with pytest.raises(IntegrityError, match="foreign key"):
+        run(scenario)

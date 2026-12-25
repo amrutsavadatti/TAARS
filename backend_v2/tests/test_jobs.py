@@ -348,3 +348,32 @@ def test_facts_and_links_are_saved_and_a_rerun_does_not_duplicate_them(
         wait_for_status(client, owner, response.json()["id"], "done")
 
     assert rows() == expected
+
+
+def test_chunks_are_stored_and_a_rerun_does_not_duplicate_them(embedded_app, owner):
+    def rows():
+        return admin(
+            "SELECT position, context, content, vector_dims(embedding), "
+            "search @@ plainto_tsquery('english', 'queues') "
+            "FROM chunks WHERE owner_id = :owner ORDER BY position",
+            owner=owner.owner_id,
+        )
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/v1/documents",
+            headers={"X-API-Key": owner.owner_key},
+            files={"file": ("n.md", b"# Ideas\n\nTry a queue.\n\n# Chores\n\nDentist.")},
+        )
+        wait_for_status(client, owner, response.json()["id"], "done")
+        # "queues" finds "queue", so the keyword index uses English word forms.
+        expected = [
+            (0, "Notes: n > Ideas", "Try a queue.", 1536, True),
+            (1, "Notes: n > Chores", "Dentist.", 1536, False),
+        ]
+        assert [tuple(row) for row in rows()] == expected
+
+        admin("UPDATE ingestion_jobs SET status = 'queued'")
+        wait_for_status(client, owner, response.json()["id"], "done")
+
+    assert [tuple(row) for row in rows()] == expected

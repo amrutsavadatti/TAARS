@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 1.14
+**Next task:** 1.15
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -50,7 +50,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | [x] | **1.11 LLM client and classifier** | Swappable LLM client (NVIDIA, plus a fake for tests); document type label; uploads are parsed, labelled and saved with the label | Sample documents get the right label |
 | [x] | **1.12 Chunker** | Splitting by type and structure, with context prefixes; no LLM | Sample documents split where a person would expect |
 | [x] | **1.13 Facts and links** | `facts` and `links` tables; extraction with a source for each item | Facts from a sample resume point back to the right text |
-| [ ] | **1.14 Embeddings and index** | `chunks` table, OpenAI embeddings (plus a fake), keyword index | Chunks are stored; running it twice creates no duplicates |
+| [x] | **1.14 Embeddings and index** | `chunks` table, OpenAI embeddings (plus a fake), keyword index | Chunks are stored; running it twice creates no duplicates |
 
 ### Going live
 | | Task | What gets built | Done when |

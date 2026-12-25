@@ -5,17 +5,24 @@ from datetime import datetime
 
 from sqlalchemy import (
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     MetaData,
     String,
     UniqueConstraint,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from pgvector.sqlalchemy import VECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+# The size of a text-embedding-3-small vector.
+EMBEDDING_DIMENSIONS = 1536
 
 
 class Base(DeclarativeBase):
@@ -163,3 +170,36 @@ class Link(Base):
     text: Mapped[str]
     source_block: Mapped[int]
     page: Mapped[int | None]
+
+
+class StoredChunk(Base):
+    """A piece of a document, ready for search."""
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        # One chunk per position, so indexing twice can't leave duplicates.
+        UniqueConstraint("document_id", "position", name="uq_chunks_document_id_position"),
+        ForeignKeyConstraint(
+            ["document_id", "owner_id"],
+            ["documents.id", "documents.owner_id"],
+            name="fk_chunks_document",
+            ondelete="CASCADE",
+        ),
+        Index("ix_chunks_search", "search", postgresql_using="gin"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    document_id: Mapped[uuid.UUID]
+    position: Mapped[int]  # order within the document
+    context: Mapped[str]
+    content: Mapped[str]
+    page: Mapped[int | None]
+    first_block: Mapped[int]
+    last_block: Mapped[int]
+    embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    # The keyword index. Postgres fills it in from the two text columns.
+    search: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('english'::regconfig, context || ' ' || content)", persisted=True),
+    )
