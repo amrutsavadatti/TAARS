@@ -214,7 +214,7 @@ finalize → END
 | `load_context` | No | Load recent turns and owner settings |
 | `analyze` | Yes, one structured call | Resolve follow-ups ("tell me more about that"), split into parts, assign each a scope and a type |
 | `research` | Yes, a tool-calling loop per part | Choose tools, read results, and return the evidence IDs with a verdict: `enough`, `partial` or `none` |
-| `compose` | Yes, streamed | Write one answer covering every part, including refusals and gaps |
+| `compose` | Yes, streamed | One answer covering every part. The model writes about parts with evidence; code writes the sentences for refusals, gaps and failures |
 | `finalize` | No | Check citations, attach links, save the turn, log gaps |
 
 ### State
@@ -486,3 +486,4 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Removed `owner_id` from the graph state; it is passed only as runtime context (section 5) |
 | 2026-12-25 | Confirmed logistics answers are off until the owner opts in (P6 → C26) |
 | 2026-12-25 | Defined question types (section 5), added owner settings to the state and the settings endpoints (sections 5 and 8) |
+| 2026-12-25 | In `compose`, refusals, gaps and failures are worded by code, after the model's text (section 5) |

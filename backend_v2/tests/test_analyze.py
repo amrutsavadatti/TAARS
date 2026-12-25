@@ -9,9 +9,11 @@ import json
 
 import pytest
 
+from app.graph import nodes
 from app.graph.analyze import MAX_ANSWER_CHARS, SYSTEM_PROMPT, _Part, split_into_parts
 from app.graph.build import graph
-from app.graph.state import ChatContext, QuestionPart, is_researched
+from app.graph.compose import DECLINED
+from app.graph.state import ChatContext, Finding, QuestionPart, is_researched
 from app.storage.conversations import Turn
 from app.storage.db import create_engine, create_session_factory
 from app.storage.owner_settings import OwnerSettings, load_owner_settings, save_owner_settings
@@ -148,6 +150,19 @@ WORKED_EXAMPLE = reply(
 )
 
 
+@pytest.fixture
+def researched(monkeypatch) -> list[str]:
+    """The questions that were looked into."""
+    seen = []
+
+    async def research(part, context):
+        seen.append(part.text)
+        return Finding("none")
+
+    monkeypatch.setattr(nodes, "research_part", research)
+    return seen
+
+
 def ask(owner) -> str:
     async def scenario(sessions):
         context = ChatContext(owner.owner_id, sessions, FakeLLM("", WORKED_EXAMPLE), FakeEmbedder())
@@ -159,20 +174,25 @@ def ask(owner) -> str:
     return run(scenario)
 
 
-def refused(answer: str) -> list[bool]:
-    return [line.endswith("[refused]") for line in answer.split("\n")]
+LANGGRAPH, RUST = "What did they build with LangGraph?", "Do they know Rust?"
+SALARY = "What salary do they want?"
 
 
-def test_protected_and_unrelated_parts_are_refused_and_the_rest_continue(owner):
-    assert refused(ask(owner)) == [False, True, True, True, False]
+def test_protected_and_unrelated_parts_are_refused_and_the_rest_continue(owner, researched):
+    answer = ask(owner)
+
+    assert sorted(researched) == sorted([LANGGRAPH, RUST])
+    for scope in ("protected", "unrelated", "logistics"):
+        assert DECLINED[scope] in answer
 
 
-def test_logistics_are_researched_once_the_owner_opts_in(owner):
+def test_logistics_are_researched_once_the_owner_opts_in(owner, researched):
     sam = make_owner("Sam Example")
     run(lambda s: save_owner_settings(s, owner.owner_id, OwnerSettings(answer_logistics=True)))
 
-    assert refused(ask(owner)) == [False, True, True, False, False]
-    assert refused(ask(sam)) == [False, True, True, True, False]  # only Maya opted in
+    assert DECLINED["logistics"] not in ask(owner) and SALARY in researched
+    researched.clear()
+    assert DECLINED["logistics"] in ask(sam) and SALARY not in researched  # only Maya opted in
 
 
 def test_settings_start_off_and_can_be_turned_on_and_off(owner):

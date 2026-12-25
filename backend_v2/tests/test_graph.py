@@ -37,6 +37,18 @@ def find_nothing(monkeypatch):
     monkeypatch.setattr(nodes, "research_part", research)
 
 
+async def one_line_per_part(parts, results, dropped, llm):
+    """Writing is tested on its own. This shows what each part got."""
+    for i, part in enumerate(parts):
+        verdict = results[i].finding.verdict if i in results else "refused"
+        yield f"{'\n' if i else ''}{part.text} [{verdict}]"
+
+
+@pytest.fixture(autouse=True)
+def plain_answers(monkeypatch):
+    monkeypatch.setattr(nodes, "write_answer", one_line_per_part)
+
+
 @pytest.fixture
 def owner(migrated_db):
     return make_owner("Maya Example")
@@ -91,11 +103,10 @@ def test_a_three_part_question_fans_out_and_joins_again(owner, monkeypatch):
 
     monkeypatch.setattr(nodes, "research_part", research)
     composed = []
-    write = nodes.write_answer
-
-    async def compose(parts, results):
+    async def compose(parts, results, dropped, llm):
         composed.append(sorted(results))
-        return await write(parts, results)
+        async for piece in one_line_per_part(parts, results, dropped, llm):
+            yield piece
 
     monkeypatch.setattr(nodes, "write_answer", compose)
 

@@ -92,6 +92,7 @@ class ChatState(ChatInput, ChatOutput):
     history: list[Turn]
     settings: OwnerSettings
     parts: list[QuestionPart]
+    dropped: int  # parts beyond the limit, which were not looked at
     results: Annotated[list[PartResult], operator.add]  # merged from the branches
 
 

@@ -1,5 +1,6 @@
 """The language model, behind a small interface so it can be swapped or faked."""
 
+from collections.abc import AsyncIterator
 from typing import Protocol, runtime_checkable
 
 from langchain_core.language_models import BaseChatModel
@@ -15,6 +16,9 @@ class LLMClient(Protocol):
 
     async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
         """One reply to one message. With a schema, the reply should be JSON matching it."""
+
+    def stream(self, system: str, user: str) -> AsyncIterator[str]:
+        """The same, a piece at a time."""
 
 
 class OpenAICompatibleLLM:
@@ -40,9 +44,18 @@ class OpenAICompatibleLLM:
                 use_responses_api=False,  # other providers only have chat completions
             )
 
-    async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
+    def _require_chat(self) -> ChatOpenAI:
         if self.chat is None:
             raise RuntimeError("Set NVIDIA_API_KEY in backend_v2/.env to call the model.")
+        return self.chat
+
+    async def stream(self, system: str, user: str) -> AsyncIterator[str]:
+        async for chunk in self._require_chat().astream([("system", system), ("human", user)]):
+            if text := str(chunk.text):
+                yield text
+
+    async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
+        self._require_chat()
         messages = [("system", system), ("human", user)]
         if json_schema is None:
             response = await self.chat.ainvoke(messages)

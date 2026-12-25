@@ -1,7 +1,6 @@
 """The graph's steps.
 
-write_answer is a stand-in with no model. A later task replaces it; the nodes
-around it stay.
+Analyzing, researching and writing each have a module of their own.
 """
 
 import logging
@@ -10,6 +9,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Send
 
 from app.graph.analyze import split_into_parts
+from app.graph.compose import write_answer
 from app.graph.research import research_part
 from app.graph.state import (
     ChatContext,
@@ -29,14 +29,6 @@ logger = logging.getLogger(__name__)
 MAX_PARTS = 6
 
 
-async def write_answer(parts: list[QuestionPart], results: dict[int, PartResult]) -> str:
-    """Stand-in: one line for each part, in the order asked."""
-    return "\n".join(
-        f"{part.text} [{results[i].finding.verdict if i in results else 'refused'}]"
-        for i, part in enumerate(parts)
-    )
-
-
 async def load_context(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     sessions, owner_id = runtime.context.sessions, runtime.context.owner_id
     return {
@@ -47,10 +39,11 @@ async def load_context(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
 
 async def analyze(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     parts = await split_into_parts(state["question"], state["history"], runtime.context.llm)
+    dropped = max(0, len(parts) - MAX_PARTS)
     parts = parts[:MAX_PARTS]
     if any(part.scope == "manipulation" for part in parts):
         logger.warning("Manipulation attempt for owner %s", runtime.context.owner_id)
-    return {"parts": parts}
+    return {"parts": parts, "dropped": dropped}
 
 
 def fan_out(state: ChatState) -> list[Send] | str:
@@ -73,9 +66,16 @@ async def research(branch: ResearchInput, runtime: Runtime[ChatContext]) -> dict
     return {"results": [PartResult(branch["index"], finding)]}
 
 
-async def compose(state: ChatState) -> dict:
+async def compose(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
+    """Each piece is also sent to anyone streaming the graph with "custom" mode."""
     results = {result.index: result for result in state.get("results", [])}
-    return {"answer": await write_answer(state["parts"], results)}
+    pieces = []
+    async for piece in write_answer(
+        state["parts"], results, state["dropped"], runtime.context.llm
+    ):
+        runtime.stream_writer(piece)
+        pieces.append(piece)
+    return {"answer": "".join(pieces)}
 
 
 def overall_status(parts: list[QuestionPart], results: list[PartResult]) -> Status:

@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 2.7
+**Next task:** 2.8
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -73,7 +73,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | [x] | **2.4 Graph skeleton** | State, nodes and branches using placeholder logic | A three-part question fans out and joins again |
 | [x] | **2.5 Analyze and scope** | Split questions, resolve follow-ups, apply the scope policy | Protected and unrelated parts are refused; the rest continue |
 | [x] | **2.6 Research with tools** | LangChain `create_agent` with the five read-only tools and a 4-call limit | It finds evidence, stops at the limit, and can't switch owner |
-| [ ] | **2.7 Compose** | One streamed answer covering answers, gaps and refusals | Every part of the question is addressed |
+| [x] | **2.7 Compose** | One streamed answer covering answers, gaps and refusals | Every part of the question is addressed |
 | [ ] | **2.8 Citations and links** | Check source IDs, attach stored URLs, strip any others, log gaps | An invented source or URL never reaches the visitor |
 | [ ] | **2.9 Chat endpoint** | Streaming endpoint using the current widget's events | The existing widget works unchanged |
 | [ ] | **2.10 Rate limits** | Per-visitor limits, with a fallback if Valkey is down | Limits still apply with Valkey stopped |

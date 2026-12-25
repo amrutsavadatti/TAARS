@@ -12,6 +12,11 @@ class FakeLLM:
         self.json_reply = json_reply
         self.calls: list[tuple[str, str]] = []
 
+    async def stream(self, system: str, user: str):
+        self.calls.append((system, user))
+        for word in self.reply.split(" "):
+            yield word if word == self.reply.split(" ")[0] else f" {word}"
+
     async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
         self.calls.append((system, user))
         return self.reply if json_schema is None else self.json_reply

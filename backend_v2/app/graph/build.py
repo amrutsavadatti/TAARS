@@ -2,7 +2,7 @@
 
     load_context -> analyze -> research (one per part) -> compose -> finalize
 
-To run it:
+To run it (astream with stream_mode="custom" gives the answer a piece at a time):
 
     await graph.ainvoke(
         {"session_id": ..., "question": ...},
