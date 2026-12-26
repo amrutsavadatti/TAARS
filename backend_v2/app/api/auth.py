@@ -1,4 +1,4 @@
-"""Turns the API key on a request into an owner_id.
+"""Turns the API key or login cookie on a request into an owner_id.
 
 Endpoints get the owner only through ChatOwnerId or OwnerId, never from a
 request field.
@@ -10,11 +10,35 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import APIKeyHeader, APIKeyQuery
 
+from app import logins
 from app.keys import KeyKind, find_key
 
 key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 # The widget streams with EventSource, which can't send headers.
 key_query = APIKeyQuery(name="api_key", auto_error=False)
+
+SESSION_COOKIE = "taars_session"
+# A browser sends the cookie by itself, even for a request another page made.
+# This header it only sends when our own app asks: CORS stops any other page.
+APP_HEADER = ("X-Requested-With", "taars-dashboard")
+
+
+def require_app_header(request: Request) -> None:
+    name, value = APP_HEADER
+    if request.headers.get(name) != value:
+        raise HTTPException(status_code=403, detail=f"This request needs the {name} header.")
+
+
+async def signed_in(request: Request) -> logins.Account:
+    """The account behind the login cookie."""
+    token = request.cookies.get(SESSION_COOKIE)
+    account = None
+    if token:
+        async with request.app.state.sessions() as session:
+            account = await logins.find_session(session, token)
+    if account is None:
+        raise HTTPException(status_code=401, detail="Sign in first.")
+    return account
 
 
 async def _authenticate(request: Request, key: str | None, required: KeyKind) -> uuid.UUID:
@@ -37,13 +61,18 @@ async def require_chat_key(
     return await _authenticate(request, header_key or query_key, "chat")
 
 
-async def require_owner_key(
+async def require_owner(
     request: Request,
     header_key: Annotated[str | None, Depends(key_header)],
 ) -> uuid.UUID:
-    # Header only: a secret key in a URL would end up in access logs.
-    return await _authenticate(request, header_key, "owner")
+    """The owner key, for scripts, or else the login cookie, for the app."""
+    if header_key or SESSION_COOKIE not in request.cookies:
+        # Header only: a secret key in a URL would end up in access logs.
+        return await _authenticate(request, header_key, "owner")
+    if request.method not in ("GET", "HEAD"):
+        require_app_header(request)
+    return (await signed_in(request)).owner_id
 
 
 ChatOwnerId = Annotated[uuid.UUID, Depends(require_chat_key)]
-OwnerId = Annotated[uuid.UUID, Depends(require_owner_key)]
+OwnerId = Annotated[uuid.UUID, Depends(require_owner)]
