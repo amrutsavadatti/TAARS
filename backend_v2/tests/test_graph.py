@@ -31,13 +31,13 @@ def split_on_question_marks(monkeypatch):
 def find_nothing(monkeypatch):
     """Research is tested on its own."""
 
-    async def research(part, context):
+    async def research(part, context, profile=()):
         return Finding("none")
 
     monkeypatch.setattr(nodes, "research_part", research)
 
 
-async def one_line_per_part(parts, results, dropped, llm, urls):
+async def one_line_per_part(parts, results, dropped, llm, urls, profile=()):
     """Writing is tested on its own. This shows what each part got."""
     for i, part in enumerate(parts):
         verdict = results[i].finding.verdict if i in results else "refused"
@@ -81,7 +81,7 @@ def use_parts(monkeypatch, *scopes):
 
 
 def use_research(monkeypatch, verdicts: dict, evidence=None, delays=None):
-    async def research(part, context):
+    async def research(part, context, profile=()):
         await asyncio.sleep((delays or {}).get(part.text, 0))
         outcome = verdicts[part.text]
         if isinstance(outcome, Exception):
@@ -95,7 +95,7 @@ def use_research(monkeypatch, verdicts: dict, evidence=None, delays=None):
 def test_a_three_part_question_fans_out_and_joins_again(owner, monkeypatch):
     running, together = set(), []
 
-    async def research(part, context):
+    async def research(part, context, profile=()):
         running.add(part.text)
         await asyncio.sleep(0.05)
         together.append(len(running))
@@ -103,7 +103,7 @@ def test_a_three_part_question_fans_out_and_joins_again(owner, monkeypatch):
 
     monkeypatch.setattr(nodes, "research_part", research)
     composed = []
-    async def compose(parts, results, dropped, llm, urls):
+    async def compose(parts, results, dropped, llm, urls, profile=()):
         composed.append(sorted(results))
         async for piece in one_line_per_part(parts, results, dropped, llm, urls):
             yield piece

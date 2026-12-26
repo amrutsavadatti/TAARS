@@ -86,7 +86,7 @@ def ask(owner, monkeypatch, parts, findings, reply):
     async def split(question, history, llm):
         return [QuestionPart(p) for p in parts]
 
-    async def research(part, context):
+    async def research(part, context, profile=()):
         return findings[part.text]
 
     monkeypatch.setattr(nodes, "split_into_parts", split)

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.embeddings import Embedder
 from app.llm import LLMClient
+from app.retrieval.profile import ProfileItem
 from app.storage.conversations import Status, Turn
 from app.storage.owner_settings import OwnerSettings
 
@@ -51,8 +52,10 @@ def is_researched(part: QuestionPart, *, answer_logistics: bool) -> bool:
 
 @dataclass(frozen=True)
 class Evidence:
-    id: uuid.UUID  # of a chunk, fact or link
+    id: uuid.UUID  # of a chunk, fact, link or profile field
     text: str
+    # If set, code writes this into the answer and the writing model isn't shown it.
+    line: str | None = None
 
 
 @dataclass(frozen=True)
@@ -76,7 +79,7 @@ class Source:
 
     label: str  # as written in the answer, such as "S1"
     id: uuid.UUID
-    type: str  # "chunk", "fact" or "link"
+    type: str  # "chunk", "fact", "link" or "profile"
     title: str
     url: str | None
 
@@ -96,6 +99,7 @@ class ChatOutput(TypedDict):
 class ChatState(ChatInput, ChatOutput):
     history: list[Turn]
     settings: OwnerSettings
+    profile: list[ProfileItem]  # shared fields only
     parts: list[QuestionPart]
     dropped: int  # parts beyond the limit, which were not looked at
     results: Annotated[list[PartResult], operator.add]  # merged from the branches
@@ -106,3 +110,4 @@ class ResearchInput(TypedDict):
 
     index: int
     part: QuestionPart
+    profile: list[ProfileItem]

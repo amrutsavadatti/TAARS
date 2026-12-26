@@ -9,10 +9,12 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.retrieval.profile import load_shared
 from app.retrieval.section import read_section
 from app.storage.db import owner_session
 from app.storage.live import live_chunks, live_facts
 from app.storage.models import Fact, StoredChunk
+from app.storage.owner_settings import load_owner_settings
 
 
 @dataclass(frozen=True)
@@ -51,7 +53,15 @@ async def _chunk_behind(
 async def open_source(
     sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, source_id: uuid.UUID
 ) -> Section | None:
-    """None if it isn't a live passage or fact of this owner. Links have no section."""
+    """None if it isn't a live passage, fact or shared profile field of this owner.
+
+    Links have no section.
+    """
+    settings = await load_owner_settings(sessions, owner_id)
+    shared = await load_shared(sessions, owner_id, answer_logistics=settings.answer_logistics)
+    for item in shared:
+        if item.id == source_id:
+            return Section("Profile", (Passage(f"{item.label}: {item.value}", True),))
     chunk_id = await _chunk_behind(sessions, owner_id, source_id)
     chunks = await read_section(sessions, owner_id, chunk_id)
     if not chunks:

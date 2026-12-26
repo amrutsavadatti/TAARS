@@ -155,7 +155,7 @@ def researched(monkeypatch) -> list[str]:
     """The questions that were looked into."""
     seen = []
 
-    async def research(part, context):
+    async def research(part, context, profile=()):
         seen.append(part.text)
         return Finding("none")
 

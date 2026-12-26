@@ -37,7 +37,8 @@ For each part:
   mean the owner unless the message shows otherwise: write "they", never "the
   owner". Don't add anything else.
 - scope, one of:
-  career: experience, projects, skills, education, achievements, links to their work
+  career: experience, projects, skills, education, achievements, links to their work,
+    who they are and how to contact them
   job_fit: whether they suit a role or a job description
   vibe: working style, interests, motivation
   logistics: salary, visa, work authorization, notice period, start date, location, relocation

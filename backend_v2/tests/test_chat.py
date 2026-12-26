@@ -37,7 +37,7 @@ def evidence(owner, monkeypatch):
     async def split(question, history, llm):
         return [QuestionPart(question), QuestionPart("How old are they?", "protected")]
 
-    async def research(part, context):
+    async def research(part, context, profile=()):
         return Finding("enough", (Evidence(project.id, "project: Parcel Tracker"),))
 
     monkeypatch.setattr(nodes, "split_into_parts", split)

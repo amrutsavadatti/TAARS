@@ -22,6 +22,7 @@ from app.graph.state import (
     Source,
     is_researched,
 )
+from app.retrieval.profile import load_shared
 from app.retrieval.sources import approved_urls, describe_sources
 from app.storage.conversations import Status, Turn, load_history, save_turn
 from app.storage.gaps import save_gaps
@@ -35,9 +36,13 @@ MAX_PARTS = 6
 
 async def load_context(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     sessions, owner_id = runtime.context.sessions, runtime.context.owner_id
+    settings = await load_owner_settings(sessions, owner_id)
     return {
         "history": await load_history(sessions, owner_id, state["session_id"]),
-        "settings": await load_owner_settings(sessions, owner_id),
+        "settings": settings,
+        "profile": await load_shared(
+            sessions, owner_id, answer_logistics=settings.answer_logistics
+        ),
     }
 
 
@@ -53,7 +58,7 @@ async def analyze(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
 def fan_out(state: ChatState) -> list[Send] | str:
     """One research branch for each part in scope, run in parallel."""
     branches = [
-        Send("research", ResearchInput(index=index, part=part))
+        Send("research", ResearchInput(index=index, part=part, profile=state["profile"]))
         for index, part in enumerate(state["parts"])
         if is_researched(part, answer_logistics=state["settings"].answer_logistics)
     ]
@@ -62,7 +67,7 @@ def fan_out(state: ChatState) -> list[Send] | str:
 
 async def research(branch: ResearchInput, runtime: Runtime[ChatContext]) -> dict:
     try:
-        finding = await research_part(branch["part"], runtime.context)
+        finding = await research_part(branch["part"], runtime.context, branch["profile"])
     except Exception:
         # One failed branch must not lose the answers to the other parts.
         logger.exception("Research failed for one part of a question")
@@ -74,9 +79,11 @@ async def compose(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     """Each piece is also sent to anyone streaming the graph with "custom" mode."""
     results = {result.index: result for result in state.get("results", [])}
     urls = await approved_urls(runtime.context.sessions, runtime.context.owner_id)
+    profile = state["profile"]
+    urls |= {item.url for item in profile if item.url}
     pieces = []
     async for piece in write_answer(
-        state["parts"], results, state["dropped"], runtime.context.llm, urls
+        state["parts"], results, state["dropped"], runtime.context.llm, urls, profile
     ):
         runtime.stream_writer(piece)
         pieces.append(piece)
@@ -103,6 +110,8 @@ async def cited_sources(state: ChatState, context: ChatContext) -> list[Source]:
     }
     ids = [item.id for item in cited.values()]
     found = await describe_sources(context.sessions, context.owner_id, ids)
+    for item in state["profile"]:
+        found[item.id] = [("profile", f"Profile: {item.label}", item.url)]
     return [
         Source(label, item.id, kind, title, url)
         for label, item in cited.items()

@@ -132,7 +132,7 @@ def test_the_graph_streams_the_same_answer_it_saves(owner, monkeypatch):
     async def split(question, history, llm):
         return [QuestionPart("What did they build?"), *[QuestionPart("How old?", "protected")] * 7]
 
-    async def research(part, context):
+    async def research(part, context, profile=()):
         return finding("enough", "Built a triage agent.")
 
     monkeypatch.setattr(nodes, "split_into_parts", split)

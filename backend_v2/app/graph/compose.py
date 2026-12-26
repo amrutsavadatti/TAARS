@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from app.graph.clean import Cleaner
 from app.graph.state import Evidence, PartResult, QuestionPart, Scope
 from app.llm import LLMClient
+from app.retrieval.profile import ProfileItem
 
 SYSTEM_PROMPT = """\
 You are an AI assistant answering a hiring manager's questions about one person,
@@ -73,27 +74,54 @@ def _block(part: QuestionPart, result: PartResult, labels: dict) -> str:
     finding = result.finding
     lines = [f'<question coverage="{finding.verdict}">', part.text]
     lines += [f"<note>{note}</note>" for note in finding.notes]
-    lines += [f'<evidence id="{labels[e.id]}">{e.text}</evidence>' for e in finding.evidence]
+    lines += [
+        f'<evidence id="{labels[e.id]}">{e.text}</evidence>'
+        for e in finding.evidence
+        if e.line is None
+    ]
     return "\n".join([*lines, "</question>"])
 
 
+# What the fixed sentences and the prompt say for "they". Others stay as "they".
+PRONOUNS = {"he": ("him", "his"), "she": ("her", "her")}
+
+
+def _in_pronouns(sentence: str, pronouns: str) -> str:
+    """Only used on our own wording, never on the visitor's."""
+    first = pronouns.lower().split("/")[0].strip()
+    if first not in PRONOUNS:
+        return sentence
+    them, their = PRONOUNS[first]
+    return sentence.replace("contact them", f"contact {them}").replace("their ", f"{their} ")
+
+
+def _system_prompt(profile: dict[str, str]) -> str:
+    prompt = SYSTEM_PROMPT
+    if pronouns := profile.get("pronouns"):
+        prompt = prompt.replace('as "they"', f'using the pronouns "{pronouns}"')
+    if name := profile.get("name"):
+        prompt += f'\nTheir name is "{name}".'
+    return prompt
+
+
 def _fixed_sentences(
-    parts: list[QuestionPart], results: dict[int, PartResult], dropped: int
+    parts: list[QuestionPart], results: dict[int, PartResult], dropped: int, pronouns: str
 ) -> list[str]:
     """Everything the model isn't trusted to say."""
     sentences = []
     for index, part in enumerate(parts):
         result = results.get(index)
         if result is None:  # it was never researched
-            sentences.append(DECLINED.get(part.scope, DECLINED["unrelated"]))
+            declined = DECLINED.get(part.scope, DECLINED["unrelated"])
+            sentences.append(_in_pronouns(declined, pronouns))
         elif result.finding.verdict == "none":
-            sentences.append(NOT_FOUND.format(part.text))
+            sentences.append(_in_pronouns(NOT_FOUND, pronouns).format(part.text))
         elif result.finding.verdict == "failed":
             sentences.append(NOT_CHECKED.format(part.text))
     if dropped:
         sentences.append(TOO_MANY.format(len(parts)))
     if not parts:
-        sentences.append(DECLINED["unrelated"])
+        sentences.append(_in_pronouns(DECLINED["unrelated"], pronouns))
     return list(dict.fromkeys(sentences))  # two refusals of a kind are said once
 
 
@@ -103,18 +131,27 @@ async def write_answer(
     dropped: int,
     llm: LLMClient,
     urls: set[str],
+    profile: list[ProfileItem] | tuple = (),
 ) -> AsyncIterator[str]:
     """The answer, a piece at a time. Raises if the model fails or says nothing.
 
-    urls are the owner's approved links, the only addresses let through.
+    urls are the owner's approved links, the only addresses let through. profile
+    holds the shared fields, which give the name and pronouns.
     """
     sources = number_sources(parts, results)
     labels = {item.id: label for label, item in sources.items()}
-    blocks = [_block(parts[i], results[i], labels) for i in _supported(parts, results)]
+    about = {item.key: item.value for item in profile}
+    blocks = [
+        _block(parts[i], results[i], labels)
+        for i in _supported(parts, results)
+        if any(e.line is None for e in results[i].finding.evidence)
+    ]
+    # Contact details, written here so that they are exactly as typed.
+    lines = [f"{item.line} [{label}]" for label, item in sources.items() if item.line]
     written = False
     if blocks:
         cleaner = Cleaner(set(sources), urls)
-        async for piece in llm.stream(SYSTEM_PROMPT, "\n\n".join(blocks)):
+        async for piece in llm.stream(_system_prompt(about), "\n\n".join(blocks)):
             if safe := cleaner.feed(piece):
                 written = written or bool(safe.strip())
                 yield safe
@@ -124,7 +161,11 @@ async def write_answer(
         if not written:
             raise RuntimeError("The model wrote no answer.")
 
-    if rest := _fixed_sentences(parts, results, dropped):
+    if lines:
+        yield ("\n\n" if written else "") + "\n".join(lines)
+        written = True
+
+    if rest := _fixed_sentences(parts, results, dropped, about.get("pronouns", "")):
         # These repeat the visitor's words, so they are cleaned too.
         cleaner = Cleaner(set(), urls)
         text = cleaner.feed("\n".join(rest)) + cleaner.flush()
