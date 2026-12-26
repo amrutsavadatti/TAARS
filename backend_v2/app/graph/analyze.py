@@ -33,7 +33,9 @@ it asks, and label each one.
 
 For each part:
 - text: the question on its own, understandable without the conversation. Replace
-  "that", "it" or "there" with what they refer to. Don't add anything else.
+  "that", "it" or "there" with what they refer to. "They", "he", "she" and "you"
+  mean the owner unless the message shows otherwise: write "they", never "the
+  owner". Don't add anything else.
 - scope, one of:
   career: experience, projects, skills, education, achievements, links to their work
   job_fit: whether they suit a role or a job description

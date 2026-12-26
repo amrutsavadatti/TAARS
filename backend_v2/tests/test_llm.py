@@ -85,7 +85,14 @@ def test_without_a_key_nothing_is_sent(server, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "a-key-for-someone-else")
     llm = OpenAICompatibleLLM(base_url, "made-up/model", "", "none")
 
-    with pytest.raises(RuntimeError, match="NVIDIA_API_KEY"):
+    with pytest.raises(RuntimeError, match="API key"):
         asyncio.run(llm.complete("Label this.", "A document."))
 
     assert requests == []
+
+
+def test_streamed_replies_are_asked_to_count_their_tokens(server):
+    base_url, _ = server
+    llm = OpenAICompatibleLLM(base_url, "made-up/model", "made-up-key", "none")
+
+    assert llm.chat._should_stream_usage() is True

@@ -34,8 +34,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 6. Keep each owner's data isolated.
 
 ### Non-goals for v2.0
-- Signup, billing and team accounts
-- Owner dashboard UI (v2 provides its APIs)
+- Public signup, billing and team accounts
 - Letting the bot browse the web, send email or book meetings
 - Numeric candidate scores, or comparing candidates
 - Replacing v1 before v2 passes its evals
@@ -65,7 +64,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C16 | Ingestion is a plain pipeline of step functions, not a LangGraph graph (was P4) | 4 |
 | C17 | Jobs run inside the API process for now, using code that can later run as separate workers | 3, 4, 10, 12 |
 | C18 | LangSmith for tracing and observability, configured in `backend_v2/.env` (git-ignored) | 9, 11 |
-| C19 | Development LLM is Nemotron 3.5 Super VL, called directly from NVIDIA's API as `nvidia/nemotron-3.5-super-vl-120b-a12b`; OpenRouter is the backup (was O1). The production model is still open (O7). | 5, 9 |
+| C19 | The LLM is OpenAI's `gpt-6-luna`, so that real documents don't go to a free endpoint. Reasoning is off, which it requires for tools. NVIDIA and OpenRouter can be set instead for made-up data (was O1). The production model is still open (O7). | 5, 9 |
 | C20 | Hosted reranker: `nvidia/nemotron-3.5-rerank-8b:free` through OpenRouter in development (was O3) | 5, 9 |
 | C21 | Retrieval design: facts lookup, and hybrid search merged by rank, then reranked | 5 |
 | C22 | Within each question part, the LLM chooses among read-only retrieval tools, up to 4 calls. Scope checks, answer writing and citations stay fixed steps. Replaces the separate `grade` and `rewrite` steps (was P7). | 5, 9, 12 |
@@ -73,6 +72,9 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C24 | v2 runs its own Postgres and Valkey from `backend_v2/docker-compose.yml`, sharing nothing with v1. The API runs outside Docker for now. | 10 |
 | C25 | No v1 data is imported; owners start again from documents (was O6) | 4 |
 | C26 | Salary, visa, notice-period and relocation answers are off until the owner opts in (was P6) | 6 |
+| C27 | An owner dashboard is part of v2, as one React app that stays separate from v1's (section 14) | 8, 12, 14 |
+| C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
+| C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 
 ### Proposed: please confirm or change
 | # | Recommendation | Alternative | Affects |
@@ -369,7 +371,7 @@ The first graph can ship without either change.
   - The app connects as a role that doesn't own the tables and can't bypass the policies.
   - The owner setting lasts for one transaction only, so it can't leak through pooled connections.
   - Two lookups happen before the owner is known: finding a key and claiming a job. They use narrow, separate access that can't read owner content.
-- **Two kinds of access:** the widget key is visible to anyone viewing the page, so it permits chat only. Domain restrictions deter casual reuse but can be faked outside a browser, so rate limits still matter. Owner endpoints use a secret per-owner key, stored hashed, until real login arrives in milestone 6. v1 accepts any non-empty key everywhere, which v2 must not copy.
+- **Two kinds of access:** the widget key is visible to anyone viewing the page, so it permits chat only. Domain restrictions deter casual reuse but can be faked outside a browser, so rate limits still matter. Owner endpoints accept a secret per-owner key, stored hashed, or the simple login in section 14. OAuth login comes before going public. v1 accepts any non-empty key everywhere, which v2 must not copy.
 - **Spending limits:** rate limits per visitor plus a daily cap per owner. v1's limiter allows all traffic when Valkey is down; v2 needs a fallback limit. The visitor limit is 30 questions a day per IP address and per session, for each owner; counts are also held in memory for when Valkey is down. v2 captures no emails, and tells the widget to hide that form.
 - **Untrusted text:** documents and visitor messages are treated as data, not instructions. The answer flow's tools are read-only.
 - **Review gate:** unapproved content is excluded in the search query itself, not just hidden in the UI.
@@ -433,7 +435,7 @@ Build the eval set before tuning retrieval. Start with about 40 questions agains
 | Data leaks between owners | 0 |
 | Time to first word, typical question | ≤ 4 seconds |
 
-Only the chat flow is traced, never ingestion, and only when `TRACE_CHAT=true`; `LANGSMITH_TRACING` is not read. LangSmith traces each node's timing, token use and result, so a bad answer can be traced to the step that caused it. Traces include visitor questions and owner content, so before public launch decide what to mask (`LANGSMITH_HIDE_INPUTS`, `LANGSMITH_HIDE_OUTPUTS`) and how long to keep them, alongside O5.
+Only the chat flow is traced, never ingestion, and only when `TRACE_CHAT=true`; `LANGSMITH_TRACING` is not read. With `LANGSMITH_AGENT_ID` set, traces go to that LangSmith agent (environment `LANGSMITH_AGENT_ENVIRONMENT`, default local); otherwise to the project `taars-backend-v2`. LangSmith traces each node's timing, token use and result, so a bad answer can be traced to the step that caused it. Traces include visitor questions and owner content, so before public launch decide what to mask (`LANGSMITH_HIDE_INPUTS`, `LANGSMITH_HIDE_OUTPUTS`) and how long to keep them, alongside O5.
 
 ---
 
@@ -445,10 +447,11 @@ The step-by-step breakdown and progress are in [TASKS.md](TASKS.md).
 |---|---|---|
 | **1. Ingestion** | uv project, database, owner keys, row-level security, PDF/DOCX/Markdown ingestion, approve endpoint | A made-up resume becomes approved, searchable chunks, facts and links, and two-owner isolation tests pass |
 | **2. Basic answers** | analyze → research with tools → compose, connected to the widget | The worked example in section 5 behaves correctly |
+| **A. Owner app** (built before 3) | Simple login, profile and questionnaire, owner's answers, and a React app for all of it (section 14) | An owner can set up a working widget without using a terminal, apart from account creation |
 | **3. Evals** | Test set and runner | One command produces a baseline score |
 | **4. Better retrieval** | Reranking, validated links, and a comparison of the tool loop with fixed retrieval | Each part improves the evals, or is dropped |
-| **5. Product features** | Job fit, sensitive-content flags, conflict detection, gap reports | Launch targets are met |
-| **6. Launch readiness** | Decide whether to move ingestion to separate workers; owner login, domain restrictions, spending caps, retention | Security requirements in section 9 are verified |
+| **5. Product features** | Job fit, sensitive-content flags, conflict detection | Launch targets are met |
+| **6. Launch readiness** | Decide whether to move ingestion to separate workers; OAuth login, domain restrictions, spending caps, retention | Security requirements in section 9 are verified |
 
 v2 stays private until milestone 6. Until sensitive-content flags arrive in milestone 5, review documents manually.
 
@@ -467,7 +470,75 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 
 ---
 
-## 14. Change log
+## 14. Owner app
+
+One React app where an owner sets up everything their widget answers from. Visitors only see the widget. It lives in `dashboard_v2/`; the v1 dashboard and the widget stay as they are.
+
+### Owner's path
+1. Sign in.
+2. Fill in the profile and questionnaire.
+3. Upload PDF and Word files.
+4. Review what was extracted, correct or exclude items, and approve.
+5. Write question-and-answer pairs, including answers to questions the bot couldn't answer.
+6. Try the chat without leaving the app.
+7. Copy the widget embed code.
+
+### Login (deliberately simple)
+- Email and password. A proper OAuth login replaces it before the product is public.
+- No signup page and no email: an account is created, and a password reset, by a command we run. So only invited people can use it.
+- Passwords are stored only as salted scrypt hashes. A login is a random token in an `HttpOnly`, `SameSite=Strict` cookie that expires after 7 days; only its hash is stored.
+- Repeated wrong passwords are slowed down.
+- Owner endpoints accept the login cookie or the owner key. Either way `owner_id` comes from it, never from a request field.
+- The app is served from the same address as the API (a proxy in development), so cross-origin rules don't change.
+
+### Profile and questionnaire
+Stored as fields, not as a document. Each field has a share switch, off by default.
+
+| Group | Fields |
+|---|---|
+| About | Name, pronouns, headline |
+| Contact | Email, phone, LinkedIn, GitHub, website |
+| Logistics | Work authorization, sponsorship, notice period, relocation, salary expectation |
+| Career and vibe | Target roles, working style, motivation, interests |
+
+- A field that isn't shared is never sent to the model.
+- A logistics field also needs the logistics opt-in (C26).
+- Shared contact details and links are quoted exactly as typed, and count as approved links.
+- Pronouns set how the bot refers to the owner; without them it says "they".
+- Gender and identity are not collected: section 6 always declines protected questions.
+- The share switch covers the profile only. A detail that is also in an approved document can still be quoted from there.
+
+### Owner's answers
+- A question and an answer written by the owner, searched like document content and cited as written by the owner.
+- Live as soon as it is saved. It can be edited, switched off or deleted.
+- The scope policy still applies: an answer can't make the bot discuss a protected topic.
+- The app lists unanswered visitor questions. Answering one creates an entry; it can also be dismissed.
+
+### Documents
+The app accepts PDF and Word. The API also takes Markdown and text, which the app can offer later. An edit to an approved document takes effect at once.
+
+### Chat preview
+The real widget, built from the same code as on a website, sits in the corner of every screen.
+
+- It is signed in by the login cookie, so it needs no chat key and doesn't replace the live one.
+- It answers as it would for a visitor: approved documents and shared profile fields only.
+- Its questions don't count against the visitor limit and aren't added to unanswered questions. They still cost model calls.
+
+### Widget
+Keys are stored hashed, so an existing chat key can't be shown. The app makes a new one, shows it once, and stops the old one after a warning.
+
+### New endpoints
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `POST /api/v1/login`, `POST /api/v1/logout`, `GET /api/v1/me` | Email and password, then cookie | Sign in and out |
+| `GET`, `PUT /api/v1/profile` | Owner | Questionnaire and share switches |
+| `GET`, `POST /api/v1/answers`, `PATCH`, `DELETE /api/v1/answers/{id}` | Owner | Owner's answers |
+| `GET /api/v1/gaps`, `DELETE /api/v1/gaps/{id}` | Owner | Unanswered questions; dismiss one |
+| `POST /api/v1/chat-key` | Owner | Replace the chat key |
+
+---
+
+## 15. Change log
 
 | Date | Change |
 |---|---|
@@ -493,3 +564,8 @@ v2 stays private until milestone 6. Until sensitive-content flags arrive in mile
 | 2026-12-25 | Added the sources endpoint; turns record which items were cited (section 8) |
 | 2026-12-25 | Visitor limit set at 30 a day; the limit screen has no email form (section 9) |
 | 2026-12-25 | Tracing has its own switch, off by default (section 11). A cited passage carries the links written in it (section 7) |
+| 2026-12-25 | Evals (milestone 3) move to the end, after more documents have been added and tried |
+| 2026-12-25 | Switched the LLM to OpenAI's gpt-6-luna before adding real documents (C19) |
+| 2026-12-26 | Traces can go to a LangSmith agent; the owner uses the agent `taars` (section 11) |
+| 2026-12-26 | Added the owner app: dashboard, simple login, questionnaire and owner's answers (C27 to C29, section 14). Login and the gap report move forward |
+| 2026-12-26 | The owner app includes a preview of the real chat widget (section 14) |

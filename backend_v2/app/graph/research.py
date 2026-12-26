@@ -78,7 +78,7 @@ def _finding(messages: list[BaseMessage]) -> Finding:
 async def research_part(part: QuestionPart, context: ChatContext) -> Finding:
     """Raises if the model can't be called. The graph marks that part as failed."""
     if context.llm.chat is None:
-        raise RuntimeError("Set NVIDIA_API_KEY in backend_v2/.env to call the model.")
+        raise RuntimeError("Set the model's API key in backend_v2/.env to call it.")
     agent = create_agent(
         context.llm.chat,
         TOOLS,

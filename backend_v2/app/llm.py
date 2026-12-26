@@ -22,7 +22,7 @@ class LLMClient(Protocol):
 
 
 class OpenAICompatibleLLM:
-    """NVIDIA in development. OpenRouter and others speak the same API."""
+    """OpenAI by default. NVIDIA, OpenRouter and others speak the same API."""
 
     def __init__(
         self, base_url: str, model: str, api_key: str, reasoning_effort: str | None
@@ -42,11 +42,14 @@ class OpenAICompatibleLLM:
                 timeout=180,
                 max_retries=2,
                 use_responses_api=False,  # other providers only have chat completions
+                # Token counts for streamed replies. LangChain leaves this off
+                # when a base URL is passed, and traces then show zero.
+                stream_usage=True,
             )
 
     def _require_chat(self) -> ChatOpenAI:
         if self.chat is None:
-            raise RuntimeError("Set NVIDIA_API_KEY in backend_v2/.env to call the model.")
+            raise RuntimeError("Set the model's API key in backend_v2/.env to call it.")
         return self.chat
 
     async def stream(self, system: str, user: str) -> AsyncIterator[str]:
@@ -69,7 +72,6 @@ class OpenAICompatibleLLM:
 
 
 def create_llm(settings: Settings) -> LLMClient:
-    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
     return OpenAICompatibleLLM(
-        settings.llm_base_url, settings.llm_model, key, settings.llm_reasoning_effort
+        settings.llm_base_url, settings.llm_model, settings.llm_key(), settings.llm_reasoning_effort
     )

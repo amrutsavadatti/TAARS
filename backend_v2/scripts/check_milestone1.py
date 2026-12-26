@@ -2,7 +2,7 @@
 
     uv run python -m scripts.check_milestone1
 
-Needs `docker compose up -d --wait`, and the NVIDIA and OpenAI keys in .env.
+Needs `docker compose up -d --wait`, and the model and OpenAI keys in .env.
 It uses its own database and upload folder and removes both afterwards, so
 development data is not touched.
 """

@@ -29,6 +29,16 @@ def test_it_is_off_by_default_even_if_langsmith_tracing_is_set(monkeypatch):
     assert tracing.create_tracer(settings(langsmith_api_key="k")) is None
 
 
+def test_traces_go_to_the_agent_when_one_is_named():
+    named = settings(trace_chat=True, langsmith_api_key="k", langsmith_agent_id="taars")
+    unnamed = settings(trace_chat=True, langsmith_api_key="k", langsmith_agent_id=None)
+
+    agent = tracing.create_tracer(named)
+    assert agent.address["id"] == "taars"
+    assert agent.project_name is None
+    assert tracing.create_tracer(unnamed).project_name == tracing.PROJECT
+
+
 def test_switching_it_on_without_a_key_says_so(monkeypatch):
     monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
 

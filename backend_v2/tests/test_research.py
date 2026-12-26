@@ -237,5 +237,5 @@ def test_without_a_model_key_it_says_so(owner):
         context = ChatContext(owner.owner_id, None, FakeLLM(""), FakeEmbedder())
         await research_part(QuestionPart("q?"), context)
 
-    with pytest.raises(RuntimeError, match="NVIDIA_API_KEY"):
+    with pytest.raises(RuntimeError, match="API key"):
         asyncio.run(scenario())

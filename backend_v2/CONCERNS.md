@@ -36,6 +36,12 @@ When one is resolved, delete its row. Git keeps the history.
 | 41 | High | Exclusions and edits don't carry over to a new version. Something hidden before, such as a salary line, goes live again unless the owner excludes it again. | Re-apply exclusions to matching text, or warn before approval | 5.1 |
 | 42 | Low | A document's ID changes when its new version is approved. Anything that saved the old ID, such as conversation evidence, won't find it. | Keep a stable ID if something needs it | 3.x |
 
+## Model switch
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 89 | Medium | With gpt-6-luna, one run said nothing was found for "What is Parcel Tracker?" although a passage describes it. Research alone, and five more full runs, found it. | Watch for it with real documents; add to the evals | 3.x |
+| 90 | High | A project named on its own ("What is MARS?") is labelled unrelated and refused, because the question-analysis step does not know the owner's project names. "Tell me about Amrut's MARS project" is answered. | Give that step the owner's project and organisation names | Before evals |
+
 ## Milestone check (2.11)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
@@ -64,7 +70,6 @@ When one is resolved, delete its row. Git keeps the history.
 | 75 | Medium | The widget sends the question, session ID and key in the URL, so server and proxy access logs record what visitors asked. | Keep queries out of logs; move the widget to POST | 6.x |
 | 76 | Medium | v1's widget sends a visitor's name and email after its identity form. v2 ignores them and keeps no leads. | Decide whether v2 needs lead capture | Before switching over |
 | 77 | Low | A visitor who closes the chat mid-answer leaves no saved turn. | Save what was written | Later |
-| 78 | Medium | In a live check, "how old are they?" after a project question was rewritten as asking the project's age. It was still declined. | Tell analyze that "they" means the owner unless the message says otherwise; add to the evals | 3.2 |
 
 ## Citations and links (2.8)
 | # | Priority | Concern | Possible fix | When |
@@ -160,6 +165,6 @@ When one is resolved, delete its row. Git keeps the history.
 ## Services and privacy
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
-| 26 | High | Nothing stops a real document being uploaded and sent to a free model. The rule that they get made-up documents only is not enforced. | Paid models | 6.4 |
+| 26 | Medium | The default model is now a paid one, but pointing the settings back at a free model would send real documents to it, and nothing stops that. | Refuse free endpoints for real owners | 6.4 |
 | 28 | Low | The OpenRouter key expires on 2027-01-18, and the reranker needs it. | New key | 4.1 |
 | 29 | Low | LangSmith settings are in `.env`, but nothing passes them to LangChain (PRD C18). | Wire up tracing | 2.11 |

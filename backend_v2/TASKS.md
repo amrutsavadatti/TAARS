@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 3.1
+**Next task:** A.1. Milestone 3 (evals) follows milestone A.
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -82,6 +82,31 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 
 ---
 
+## Milestone A: Owner app
+**Result:** an owner signs in, sets up their profile, documents and answers, and gets a working widget (PRD section 14).
+
+### Backend
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **A.1 Simple login** | Email and password on owners, a command to set them, login, logout and session cookie | Owner endpoints work with the cookie or the owner key; one owner can't reach another's data |
+| [ ] | **A.2 Profile** | Questionnaire fields with share switches; read and save | Saved fields come back for that owner only |
+| [ ] | **A.3 Profile in answers** | Shared fields become evidence; pronouns set the wording | A shared field is answered; an unshared one never reaches the model |
+| [ ] | **A.4 Owner's answers** | Create, edit and delete; searched and cited in chat | A saved answer is used; a protected question is still declined |
+| [ ] | **A.5 Unanswered questions** | List and dismiss gaps; answering one closes it | An answered question leaves the list |
+
+### React app (`dashboard_v2/`)
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [ ] | **A.6 Shell and sign in** | React and Vite app, API client, sign in and out | A signed-out visitor sees only the sign-in screen |
+| [ ] | **A.7 Profile screen** | Questionnaire form with share switches | Answers survive a reload |
+| [ ] | **A.8 Documents screen** | PDF and Word upload, progress, list, delete | An upload shows its progress to "ready to review" |
+| [ ] | **A.9 Review screen** | View, edit, exclude and approve extracted content | A correction shows up in chat after approval |
+| [ ] | **A.10 Answers screen** | Own answers and unanswered questions | Answering a gap makes the bot answer it |
+| [ ] | **A.11 Chat preview** | The real widget on every screen, signed in by the login cookie | It answers like the public widget, without using the visitor limit or logging gaps |
+| [ ] | **A.12 Widget screen and check** | New chat key, embed code, full run from sign-in to chat | A made-up owner gets a working widget from the app |
+
+---
+
 ## Milestone 3: Evals
 **Result:** one command gives a baseline score.
 
@@ -109,12 +134,11 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | [ ] | **5.2 Conflicts** | Flag documents that disagree, such as on dates |
 | [ ] | **5.3 Job fit** | Long input by POST; requirements grouped as strong, partial or not mentioned |
 | [ ] | **5.4 Job fit in the widget** | Let visitors paste a job description |
-| [ ] | **5.5 Gap report** | Show owners what visitors asked that couldn't be answered |
 
 ## Milestone 6: Launch readiness
 | | Task | What gets built |
 |---|---|---|
-| [ ] | **6.1 Owner login** | Replaces the temporary secret owner key |
+| [ ] | **6.1 OAuth login** | Replaces the simple email and password login from A.1 |
 | [ ] | **6.2 Abuse controls** | Allowed domains and a daily spending cap per owner |
 | [ ] | **6.3 Privacy** | Conversation retention, visitor notice, masked traces (needs O5) |
 | [ ] | **6.4 Production models** | Choose paid models using the evals (needs O7) |

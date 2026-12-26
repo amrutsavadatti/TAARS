@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +29,8 @@ class Settings(BaseSettings):
     trace_chat: bool = False
     langsmith_api_key: SecretStr | None = None
     langsmith_endpoint: str = "https://api.smith.langchain.com"
+    langsmith_agent_id: str | None = None
+    langsmith_agent_environment: str = "local"
     # Superuser connection, for migrations. It bypasses row-level security.
     admin_database_url: str = (
         "postgresql+psycopg://taars_admin:taars_admin@localhost:5433/taars_v2"
@@ -44,14 +47,15 @@ class Settings(BaseSettings):
     # The wait before a retry, multiplied by the number of attempts so far.
     ingestion_retry_seconds: float = 30.0
 
-    # Any OpenAI-compatible provider. To use another, change these three.
-    llm_base_url: str = "https://integrate.api.nvidia.com/v1"
-    llm_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
-    llm_api_key: SecretStr | None = Field(
-        default=None, validation_alias=AliasChoices("llm_api_key", "nvidia_api_key")
-    )
-    # The development model reasons by default, which is slow and not needed to
-    # label a document. Set to empty for a model that doesn't take this field.
+    # Any OpenAI-compatible provider. To use another, change these two, and give
+    # LLM_API_KEY unless it is one of the providers below.
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-6-luna"
+    llm_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    nvidia_api_key: SecretStr | None = None
+    # Reasoning is slow and not needed here, and gpt-6-luna allows tools only
+    # without it. Set to empty for a model that doesn't take this field.
     llm_reasoning_effort: str | None = "none"
 
     # Changing the model means a migration if the size differs, and re-indexing everything.
@@ -60,3 +64,16 @@ class Settings(BaseSettings):
     embedding_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("embedding_api_key", "openai_api_key")
     )
+
+    def llm_key(self) -> str:
+        """LLM_API_KEY, or the key belonging to the provider's own address.
+
+        A key is never sent to a different provider. Empty if there is none.
+        """
+        host = urlsplit(self.llm_base_url).hostname
+        own = {
+            "api.openai.com": self.openai_api_key,
+            "integrate.api.nvidia.com": self.nvidia_api_key,
+        }.get(host)
+        key = self.llm_api_key or own
+        return key.get_secret_value() if key else ""
