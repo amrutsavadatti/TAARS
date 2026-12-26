@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** A.2. Milestone 3 (evals) follows milestone A.
+**Next task:** A.3. Milestone 3 (evals) follows milestone A.
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -89,7 +89,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | | Task | What gets built | Done when |
 |---|---|---|---|
 | [x] | **A.1 Simple login** | Email and password on owners, a command to set them, login, logout and session cookie | Owner endpoints work with the cookie or the owner key; one owner can't reach another's data |
-| [ ] | **A.2 Profile** | Questionnaire fields with share switches; read and save | Saved fields come back for that owner only |
+| [x] | **A.2 Profile** | Questionnaire fields with share switches; read and save | Saved fields come back for that owner only |
 | [ ] | **A.3 Profile in answers** | Shared fields become evidence; pronouns set the wording | A shared field is answered; an unshared one never reaches the model |
 | [ ] | **A.4 Owner's answers** | Create, edit and delete; searched and cited in chat | A saved answer is used; a protected question is still declined |
 | [ ] | **A.5 Unanswered questions** | List and dismiss gaps; answering one closes it | An answered question leaves the list |

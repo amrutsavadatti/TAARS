@@ -66,6 +66,20 @@ class LoginSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ProfileAnswer(Base):
+    """One filled-in field of the owner's questionnaire."""
+
+    __tablename__ = "profile_answers"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("owners.id", ondelete="CASCADE"), primary_key=True
+    )
+    field: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[str]
+    # Visitors are told nothing about a field until the owner switches this on.
+    shared: Mapped[bool] = mapped_column(server_default=false())
+
+
 class ApiKey(Base):
     __tablename__ = "api_keys"
     __table_args__ = (CheckConstraint("kind IN ('chat', 'owner')", name="kind"),)

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import rate_limit, tracing
 from app.login_throttle import LoginThrottle
-from app.api import chat, documents, login, review
+from app.api import chat, documents, login, profile, review
 from app.api import settings as settings_api
 from app.config import Settings
 from app.embeddings import create_embedder
@@ -71,6 +71,7 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
 app.include_router(chat.router)
 app.include_router(login.router)
+app.include_router(profile.router)
 app.include_router(documents.router)
 app.include_router(review.router)
 app.include_router(settings_api.router)
