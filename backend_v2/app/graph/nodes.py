@@ -17,10 +17,12 @@ from app.graph.state import (
     ChatState,
     Finding,
     PartResult,
+    SMALL_TALK,
     QuestionPart,
     ResearchInput,
     Source,
     is_researched,
+    is_small_talk,
 )
 from app.retrieval.profile import load_shared
 from app.retrieval.sources import approved_urls, describe_sources
@@ -117,7 +119,8 @@ def overall_status(parts: list[QuestionPart], results: list[PartResult]) -> Stat
     if not any(verdict in ("enough", "partial") for verdict in verdicts):
         return "UNANSWERABLE"
     # A refused part has no result, and makes the whole answer partial.
-    if len(results) == len(parts) and all(verdict == "enough" for verdict in verdicts):
+    asked = [part for part in parts if part.scope not in SMALL_TALK]
+    if len(results) == len(asked) and all(verdict == "enough" for verdict in verdicts):
         return "SUPPORTED"
     return "PARTIAL"
 
@@ -169,8 +172,11 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     sources = await cited_sources(state, runtime.context)
     researched = {result.index: result.finding.verdict for result in results}
     unanswered = [
-        part.text for i, part in enumerate(state["parts"]) if researched.get(i) != "enough"
+        part.text
+        for i, part in enumerate(state["parts"])
+        if researched.get(i) != "enough" and part.scope not in SMALL_TALK
     ]
+    small_talk = is_small_talk(state["parts"])
     # The visitor already has the answer, so failing to record it is only logged.
     try:
         cited = tuple(dict.fromkeys(source.id for source in sources))
@@ -178,7 +184,8 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
             state["question"], state["answer"], status, tuple(evidence), cited,
             preview=runtime.context.preview,
         )
-        await save_turn(sessions, owner_id, state["session_id"], turn)
+        if not small_talk:  # a hello isn't a question to count or remember
+            await save_turn(sessions, owner_id, state["session_id"], turn)
         gaps = [state["parts"][r.index].text for r in results if r.finding.verdict == "none"]
         if runtime.context.preview:  # these aren't a visitor's questions
             gaps = []
@@ -187,4 +194,8 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
         logger.exception("Couldn't save a turn for owner %s", owner_id)
     cleaner = Cleaner(set(), set())  # these are the visitor's words
     unanswered = [cleaner.feed(text) + cleaner.flush() for text in unanswered]
-    return {"status": status, "sources": sources, "unanswered": unanswered}
+    # A hello or a bare "pick a time" claims nothing, so there is nothing to grade.
+    labelled = bool(sources) or not (small_talk or state["offer_booking"])
+    return {
+        "status": status, "sources": sources, "unanswered": unanswered, "labelled": labelled
+    }

@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C36 | Greetings, thanks and questions about the assistant get a fixed reply from code, with no search and no grounding label. They aren't saved or counted. | 6 |
 | C35 | A visitor is offered a video chat after the 3rd answer and every 6th after, if the owner saved an `https` booking link. Only the link is stored, so any booking service works and no keys are held. A visitor who asks to meet gets the prompt at once, with a fixed reply and the shared contact details. | 14 |
 | C34 | Pay, age, health and marital status are removed from document text before it is stored, on upload and on every edit. The owner sees what kind of detail went and where. Phone numbers and home addresses are only flagged. The original file is unchanged. | 4, 6 |
 | C33 | A pay figure reaches a visitor only from the shared salary field or the owner's own answers. It is cut from document text, and a pay question searches no documents. | 6 |
@@ -620,3 +621,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Private details are removed at ingestion (C34), ahead of the rest of milestone 5 |
 | 2026-12-26 | Booking prompt in the widget (C35) |
 | 2026-12-26 | Asking to meet shows the booking prompt (C35) |
+| 2026-12-26 | Small talk gets a fixed reply (C36) |

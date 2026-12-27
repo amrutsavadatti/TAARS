@@ -236,4 +236,6 @@ def test_the_visitor_cannot_choose_the_owner(owner):
 def test_only_the_answer_leaves_the_graph(owner):
     output, _ = ask(owner, "Anything?")
 
-    assert set(output) == {"answer", "sources", "status", "unanswered", "offer_booking"}
+    assert set(output) == {
+        "answer", "sources", "status", "unanswered", "offer_booking", "labelled"
+    }

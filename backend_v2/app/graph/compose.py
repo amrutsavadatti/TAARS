@@ -9,7 +9,14 @@ through the cleaner before it is sent.
 from collections.abc import AsyncIterator
 
 from app.graph.clean import Cleaner
-from app.graph.state import Evidence, PartResult, QuestionPart, Scope
+from app.graph.state import (
+    SMALL_TALK,
+    Evidence,
+    PartResult,
+    QuestionPart,
+    Scope,
+    is_small_talk,
+)
 from app.llm import LLMClient
 from app.retrieval.profile import ProfileItem
 
@@ -48,6 +55,13 @@ DECLINED: dict[Scope, str] = {
 }
 NOT_FOUND = 'I couldn\'t find anything in their material to answer: "{}"'
 NOT_CHECKED = 'I couldn\'t check this just now, so please try again: "{}"'
+SMALL_TALK_REPLIES: dict[Scope, str] = {
+    "greeting": (
+        "Hi! I'm an AI assistant for {}'s career. Ask me about their experience, projects or "
+        "skills, the match with a role you have in mind, or how to get in touch."
+    ),
+    "thanks": "You're welcome. Ask me anything else about {}.",
+}
 BOOK = "Sure, pick a time for a quick video chat with {} below."
 REACH = "You can reach {} here:"
 OR_REACH = "Or reach them directly:"
@@ -112,9 +126,12 @@ def _system_prompt(profile: dict[str, str]) -> str:
 def _fixed_sentences(
     parts: list[QuestionPart], results: dict[int, PartResult], dropped: int, pronouns: str
 ) -> list[str]:
-    """Everything the model isn't trusted to say."""
+    """Everything the model isn't trusted to say. A hello beside a real question is
+    left unremarked."""
     sentences = []
     for index, part in enumerate(parts):
+        if part.scope in SMALL_TALK:
+            continue
         result = results.get(index)
         if result is None:  # it was never researched
             declined = DECLINED.get(part.scope, DECLINED["unrelated"])
@@ -144,9 +161,16 @@ async def write_answer(
     urls are the owner's approved links, the only addresses let through. profile
     holds the shared fields, which give the name and pronouns.
     """
+    about = {item.key: item.value for item in profile}
+    name = about.get("name") or "them"
+    if is_small_talk(parts):
+        scopes = [part.scope for part in parts]
+        reply = SMALL_TALK_REPLIES["greeting" if "greeting" in scopes else "thanks"]
+        # The pronouns go in first, so that a name is never rewritten.
+        yield _in_pronouns(reply, about.get("pronouns", "")).format(name)
+        return
     sources = number_sources(parts, results)
     labels = {item.id: label for label, item in sources.items()}
-    about = {item.key: item.value for item in profile}
     blocks = [
         _block(parts[i], results[i], labels)
         for i in _supported(parts, results)
@@ -168,7 +192,6 @@ async def write_answer(
             raise RuntimeError("The model wrote no answer.")
 
     # What they can do to get in touch comes after anything else they asked.
-    name = about.get("name") or "them"
     connecting = any(parts[i].connect for i in _supported(parts, results))
     if offer_booking:
         yield ("\n\n" if written else "") + BOOK.format(name)

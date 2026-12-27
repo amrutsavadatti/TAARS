@@ -18,10 +18,13 @@ from app.storage.conversations import Status, Turn
 from app.storage.owner_settings import OwnerSettings
 
 Scope = Literal[
-    "career", "job_fit", "vibe", "logistics", "protected", "unrelated", "manipulation"
+    "career", "job_fit", "vibe", "logistics", "protected", "unrelated", "manipulation",
+    "greeting", "thanks",
 ]
 # Logistics is answered too, but only if the owner has opted in.
 IN_SCOPE: tuple[Scope, ...] = ("career", "job_fit", "vibe")
+# Talking to the assistant, not asking about the owner. Code replies to these.
+SMALL_TALK: tuple[Scope, ...] = ("greeting", "thanks")
 QuestionType = Literal["fact", "list", "duration", "links", "opinion"]
 
 # How well the evidence covers a part. "failed" means it couldn't be checked.
@@ -50,6 +53,11 @@ class QuestionPart:
 def is_researched(part: QuestionPart, *, answer_logistics: bool) -> bool:
     """The scope policy: whether this part is looked into, or declined."""
     return part.scope in IN_SCOPE or (part.scope == "logistics" and answer_logistics)
+
+
+def is_small_talk(parts: list[QuestionPart]) -> bool:
+    """Whether nothing was asked about the owner at all."""
+    return bool(parts) and all(part.scope in SMALL_TALK for part in parts)
 
 
 @dataclass(frozen=True)
@@ -97,6 +105,7 @@ class ChatOutput(TypedDict):
     status: Status
     unanswered: list[str]  # the parts not fully answered
     offer_booking: bool  # they asked to meet, and there is a link to offer
+    labelled: bool  # whether to show how well the answer is grounded
 
 
 class ChatState(ChatInput, ChatOutput):
