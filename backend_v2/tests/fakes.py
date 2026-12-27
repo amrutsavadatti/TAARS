@@ -6,7 +6,10 @@ from app.storage.models import EMBEDDING_DIMENSIONS
 class FakeLLM:
     """Records what it was asked. Plain requests get `reply`, JSON requests `json_reply`."""
 
-    def __init__(self, reply: str, json_reply: str = '{"facts": []}', chat=None) -> None:
+    def __init__(
+        self, reply: str, json_reply: str = '{"facts": []}', chat=None, private='{"private": []}'
+    ) -> None:
+        self.private = private
         self.chat = chat
         self.reply = reply
         self.json_reply = json_reply
@@ -19,6 +22,8 @@ class FakeLLM:
 
     async def complete(self, system: str, user: str, json_schema: dict | None = None) -> str:
         self.calls.append((system, user))
+        if json_schema and json_schema["title"] == "Private":
+            return self.private
         return self.reply if json_schema is None else self.json_reply
 
 

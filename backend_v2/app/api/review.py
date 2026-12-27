@@ -8,12 +8,14 @@ import logging
 import uuid
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 from sqlalchemy import func, select, update
 
 from app.api.auth import OwnerId
-from app.api.documents import DocumentOut, _out, remove_document
+from app.api.documents import DocumentOut, Removed, _out, remove_document
 from app.ingestion import queue
+from app.ingestion.flags import flags
+from app.ingestion.private import scrub
 from app.ingestion.parse.urls import web_url
 from app.storage.combine import release
 from app.storage.db import owner_session
@@ -37,6 +39,10 @@ class ChunkOut(_FromDatabase):
     context: str
     content: str
 
+    @computed_field
+    def flags(self) -> list[str]:
+        return flags(self.content)
+
 
 class FactOut(_FromDatabase):
     kind: str
@@ -57,6 +63,7 @@ class LinkOut(_FromDatabase):
 
 
 class DocumentDetail(DocumentOut):
+    removed: list[Removed]
     chunks: list[ChunkOut]
     facts: list[FactOut]
     links: list[LinkOut]
@@ -127,6 +134,7 @@ async def _detail(session, owner_id: uuid.UUID, document: Document) -> DocumentD
     statuses = await queue.statuses(session, owner_id)
     return DocumentDetail(
         **_out(document, statuses[document.id]).model_dump(),
+        removed=document.removed,
         chunks=await rows(StoredChunk, StoredChunk.position),
         facts=await rows(Fact, Fact.source_block, Fact.title),
         links=await rows(Link, Link.source_block, Link.url),
@@ -165,6 +173,19 @@ async def approve_document(
         return await _detail(session, owner_id, document)
 
 
+async def without_private(request: Request, values: dict, *names: str) -> None:
+    """An edit goes through the same removal as an upload, before it is saved."""
+    given = [name for name in names if values.get(name)]
+    if not given:
+        return
+    try:
+        texts, _ = await scrub(request.app.state.llm, [values[name] for name in given])
+    except Exception:
+        logger.exception("Could not check edited text for private details")
+        raise HTTPException(502, "The text couldn't be checked. Try again.") from None
+    values |= dict(zip(given, texts, strict=True))
+
+
 async def _change(request, model, owner_id, document_id, item_id, values: dict):
     async with owner_session(request.app.state.sessions, owner_id) as session:
         item = await _item(session, model, owner_id, document_id, item_id)
@@ -185,6 +206,7 @@ async def change_chunk(
     owner_id: OwnerId,
 ) -> ChunkOut:
     values = change.model_dump(exclude_unset=True)
+    await without_private(request, values, "content")
     if "content" in values:
         async with owner_session(request.app.state.sessions, owner_id) as session:
             chunk = await _item(session, StoredChunk, owner_id, document_id, chunk_id)
@@ -213,6 +235,7 @@ async def change_fact(
     values = change.model_dump(exclude_unset=True)
     if "excluded" in values:
         values["text_checked"] = False  # leaving it out again asks again
+    await without_private(request, values, "title", "organization", "summary")
     item = await _change(request, Fact, owner_id, document_id, fact_id, values)
     return FactOut.model_validate(item)
 

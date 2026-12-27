@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.auth import OwnerId
+from app.api.review import without_private
 from app.api.review import DATE_PATTERN, ChunkOut, FactOut
 from app.storage.combine import DifferentKinds, combine, separate
 from app.storage.db import owner_session
@@ -156,9 +157,11 @@ async def combine_entries(request: Request, body: Combine, owner_id: OwnerId) ->
     ids = list(dict.fromkeys(body.fact_ids))
     if len(ids) < 2:
         raise HTTPException(422, "Name at least two different entries.")
+    values = body.model_dump(exclude={"fact_ids"})
+    await without_private(request, values, "title", "organization", "summary")
     try:
         async with owner_session(request.app.state.sessions, owner_id) as session:
-            kept = await combine(session, owner_id, ids, body.model_dump(exclude={"fact_ids"}))
+            kept = await combine(session, owner_id, ids, values)
     except DifferentKinds:
         raise HTTPException(422, "Only entries of the same kind can be combined.") from None
     if kept is None:

@@ -15,6 +15,7 @@ from app.ingestion.classify import classify
 from app.ingestion.errors import PermanentError
 from app.ingestion.extract import Extracted, extract
 from app.ingestion.parse import parse_file
+from app.ingestion.private import scrub_blocks
 from app.llm import LLMClient
 from app.storage.db import owner_session
 from app.storage.files import FileRef, FileStorage
@@ -90,6 +91,8 @@ async def process_document(
         raise PermanentError("No text was found in this file.")
 
     # No transaction is open while waiting for the model.
+    # First, so nothing below ever stores or indexes what was removed.
+    blocks, removed = await scrub_blocks(llm, blocks)
     document_type = await classify(llm, filename, blocks)
     found = await extract(llm, blocks, document_type, filename)
     chunks = chunk_document(blocks, document_type, filename)
@@ -101,7 +104,7 @@ async def process_document(
         updated = await session.execute(
             update(Document)
             .where(*this_document)
-            .values(document_type=document_type, approved_at=None)
+            .values(document_type=document_type, approved_at=None, removed=removed)
         )
         if updated.rowcount == 0:
             return  # deleted while it was being processed

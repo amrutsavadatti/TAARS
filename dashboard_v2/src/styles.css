@@ -165,6 +165,10 @@
   .daily .slot:nth-last-child(-n + 4)::after { @apply right-0 left-auto translate-x-0; }
   .daily .axis { @apply mt-1 flex justify-between; }
   .daily summary { @apply cursor-pointer; }
+  .removed { @apply my-3 rounded-md border border-line p-3 text-sm; }
+  .removed summary { @apply cursor-pointer; }
+  .removed ul { @apply mt-2 list-disc pl-5; }
+  .flag { @apply my-1 text-xs font-medium; }
   .daily table { @apply mt-2 text-xs tabular-nums; }
   .daily th,
   .daily td { @apply border-b border-line py-1 pr-6 text-left; }

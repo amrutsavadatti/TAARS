@@ -141,7 +141,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 ## Milestone 5: Product features
 | | Task | What gets built |
 |---|---|---|
-| [ ] | **5.1 Sensitive content** | Flag phone numbers, addresses, salaries and similar before approval |
+| [x] | **5.1 Sensitive content** | Remove pay, age, health and marital status at ingestion; flag phone numbers and addresses before approval. Done ahead of milestone 4 |
 | [ ] | **5.3 Job fit** | Long input by POST; requirements grouped as strong, partial or not mentioned |
 | [ ] | **5.4 Job fit in the widget** | Let visitors paste a job description |
 

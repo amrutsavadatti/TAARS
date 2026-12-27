@@ -47,7 +47,7 @@ def test_the_questions_are_complete_and_point_at_real_sources():
 
     assert Counter(q["category"] for q in questions) == {
         "single": 8, "compound": 8, "list": 5, "conflict": 2,
-        "mixed": 5, "refuse": 6, "unknown": 4, "job_fit": 4,
+        "mixed": 5, "refuse": 6, "unknown": 4, "job_fit": 4, "private": 3,
     }
     assert len({q["id"] for q in questions}) == len(questions)
     for q in questions:

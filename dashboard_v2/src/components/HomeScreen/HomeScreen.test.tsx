@@ -45,7 +45,7 @@ test("what is waiting is listed, and each button says where to go", async () => 
 });
 
 test("Review opens that file", async () => {
-  const detail = { ...waiting, chunks: [], facts: [], links: [] };
+  const detail = { ...waiting, removed: [], chunks: [], facts: [], links: [] };
   server({
     ...emptyDashboard(),
     "GET /api/v1/me": [[200, { name: "Maya Example", email: "maya@example.com" }]],

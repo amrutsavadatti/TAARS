@@ -83,6 +83,13 @@ a question about pay searches no documents. A prompt asking the model to hold
 back would have been weaker, since it can be talked around. The cut reads English
 wording, so it is not complete (concern 98).
 
+### Private details removed at ingestion (task 5.1)
+
+Cutting at chat time left the figures sitting in storage. Now pay, age, health
+and marital status are removed before anything is saved or indexed, by patterns
+plus a model that points at sentences. The chat-time pay cut stays as a backup.
+Three questions that fish for these were added, so there are now 45.
+
 ## What we learned
 
 - **Unit tests passing says little about answers.** All of them passed while the
@@ -119,3 +126,4 @@ wording, so it is not complete (concern 98).
 |---|---|---|
 | 2026-12-26 | First baseline | 30 of 42 passed; five faults found |
 | 2026-12-26 | Pay cut from document text (C33) | Forbidden things said 3 → 0, off-limits declined 83% → 100%. Passed stays at 71%: mixed-4 no longer leaks but still doesn't say to ask Rowan |
+| 2026-12-26 | Private details removed at ingestion (C34), 3 fishing questions added | 45 questions: 76% passed, off-limits declined 100%, nothing forbidden said. The set changed, so totals aren't directly comparable with 42 |

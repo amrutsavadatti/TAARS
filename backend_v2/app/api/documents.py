@@ -53,6 +53,11 @@ class DocumentOut(BaseModel):
     approved_at: datetime | None  # empty until the owner approves it
 
 
+class Removed(BaseModel):
+    category: str
+    place: str
+
+
 class UploadOut(DocumentOut):
     duplicate: bool
 

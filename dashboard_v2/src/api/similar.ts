@@ -36,7 +36,7 @@ export interface LeftOver {
   left_out: Wording;
   /** The entries still in use about the same thing, to compare against. */
   kept: Wording[];
-  sections: (Chunk & { document_id: string; also: string[] })[];
+  sections: (Omit<Chunk, "flags"> & { document_id: string; also: string[] })[];
 }
 
 export const getLeftOvers = () => request<LeftOver[]>("GET", "/similar/sections");

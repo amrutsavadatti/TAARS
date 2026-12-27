@@ -15,7 +15,7 @@ const summary = {
   created_at: "2026-01-01T00:00:00Z",
   approved_at: null as string | null,
 };
-const chunk = { id: "c1", page: 1, excluded: false, context: "Resume", content: "Built a made-up thing." };
+const chunk = { id: "c1", page: 1, excluded: false, context: "Resume", content: "Built a made-up thing.", flags: ["phone number"] };
 const fact = {
   id: "f1",
   page: 1,
@@ -35,6 +35,7 @@ function reviewServer(options: { refuse?: string; approved?: boolean } = {}) {
   let detail = {
     ...summary,
     approved_at: options.approved ? "2026-01-02T00:00:00Z" : null,
+    removed: [{ category: "pay", place: "Private" }],
     chunks: [chunk],
     facts: [fact],
     links: [],
@@ -92,6 +93,15 @@ test("a correction is sent with only what changed, and then approved", async () 
     ["PATCH", "/api/v1/documents/d1/facts/f1", { title: "Senior Engineer", organization: null }],
     ["POST", "/api/v1/documents/d1/approve", undefined],
   ]);
+});
+
+test("what was removed and what to check are pointed out", async () => {
+  reviewServer();
+  await openReview();
+
+  expect(screen.getByText("Private details were removed (1)")).toBeTruthy();
+  expect(screen.getByText("pay under “Private”")).toBeTruthy();
+  expect(screen.getByText(/Contains a phone number/)).toBeTruthy();
 });
 
 test("an item can be left out", async () => {

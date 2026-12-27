@@ -33,6 +33,8 @@ interface Extracted {
 export interface Chunk extends Extracted {
   context: string;
   content: string;
+  /** Details the owner may not want shared, such as a phone number. */
+  flags: string[];
 }
 export interface Fact extends Extracted {
   kind: string;
@@ -50,6 +52,8 @@ export interface Link extends Extracted {
   text: string;
 }
 export interface Detail extends Document {
+  /** What was taken out for privacy. The text itself isn't kept. */
+  removed: { category: string; place: string }[];
   chunks: Chunk[];
   facts: Fact[];
   links: Link[];

@@ -173,6 +173,8 @@ class Document(Base):
     # When the owner approved it. Until then, nothing from it is shown to visitors.
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Private details taken out: each one's category and place, never its text.
+    removed: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'"))
 
 
 class IngestionJob(Base):

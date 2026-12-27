@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C34 | Pay, age, health and marital status are removed from document text before it is stored, on upload and on every edit. The owner sees what kind of detail went and where. Phone numbers and home addresses are only flagged. The original file is unchanged. | 4, 6 |
 | C33 | A pay figure reaches a visitor only from the shared salary field or the owner's own answers. It is cut from document text, and a pay question searches no documents. | 6 |
 | C32 | The owner's name is kept once, on their account. The profile edits it, it is always shown, and the widget reads it from the server. | 14 |
 | C31 | No long forms: each screen shows one short section, step or item at a time | 14 |
@@ -122,7 +123,7 @@ A background job processes each document. Every step records its status, so a fa
 | **2. Parse** | Convert to ordered blocks, keeping headings, page numbers and embedded hyperlinks. |
 | **3. Classify** | An LLM labels the document `resume`, `project`, `article`, `notes` or `other`. The owner can correct it. |
 | **4. Extract** | An LLM produces structured facts: roles, projects, skills, education, achievements, dates and links. Each fact points to its source block. |
-| **5. Flag** | Mark sensitive content: phone numbers, home addresses, salaries, client names, health details. |
+| **5. Flag** | Mark sensitive content: phone numbers, home addresses, client names. Pay, age, health and marital status are removed before anything is stored (C34). |
 | **6. Chunk** | Split by document type and structure (see below). |
 | **7. Index** | Store embeddings and full-text search data. Nothing is searchable by visitors yet. |
 | **8. Review** | Owner sees the facts, links and flags, then approves, edits or excludes. Edited text is re-embedded. |
@@ -614,3 +615,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-27 | Visitor analytics on the Home page (section 14) |
 | 2026-12-27 | One source for the owner's name (C32) |
 | 2026-12-26 | Pay figures in documents are never given to visitors (C33), after the evals showed a leak |
+| 2026-12-26 | Private details are removed at ingestion (C34), ahead of the rest of milestone 5 |

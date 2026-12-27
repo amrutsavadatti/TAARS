@@ -81,6 +81,22 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      {detail.removed.length > 0 && (
+        <details className="removed">
+          <summary>Private details were removed ({detail.removed.length})</summary>
+          <p className="muted">
+            Your pay, age, health and marital status are never stored or shown to visitors. Your
+            file is unchanged. If something else was taken out, type it back into its section.
+          </p>
+          <ul>
+            {detail.removed.map(({ category, place }, index) => (
+              <li key={index}>
+                {category} under “{place}”
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <SimilarEntries
         documentId={id}
         refreshKey={JSON.stringify([detail.approved_at, detail.facts, detail.chunks])}
@@ -143,6 +159,12 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
             onChange={(values) => change("chunks", chunk.id, values)}
           >
             <div className="muted">{chunk.context}</div>
+            {chunk.flags.length > 0 && (
+              <p className="flag">
+                Contains a {chunk.flags.join(" and a ")}. Visitors may be told it, so leave this
+                section out if you don’t want that.
+              </p>
+            )}
             {chunk.content}
           </EditableItem>
         ))}
