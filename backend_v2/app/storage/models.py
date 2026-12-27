@@ -365,6 +365,7 @@ class OwnerSetting(Base):
         ForeignKey("owners.id", ondelete="CASCADE"), primary_key=True
     )
     answer_logistics: Mapped[bool] = mapped_column(server_default=text("false"))
+    booking_url: Mapped[str | None]
 
 
 class ContentGap(Base):

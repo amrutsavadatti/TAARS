@@ -13,8 +13,9 @@
  *   → rate_limit / identity_gate event → switch screen
  */
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import { BookingPrompt, isBookingDue } from "./components/BookingPrompt";
 import { MessageList, type Message } from "./components/MessageList";
-import { SourcePopup } from "./components/SourcePopup";
+import { SourcePopup, webUrl } from "./components/SourcePopup";
 import { SuggestedQuestions } from "./components/SuggestedQuestions";
 import { IdentityGateScreen } from "./components/IdentityGateScreen";
 import { RateLimitScreen } from "./components/RateLimitScreen";
@@ -46,10 +47,14 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
 
   // The server's name wins. The embed code's is for a backend without it.
   const [ownerName, setOwnerName] = useState(config.ownerName);
+  const [bookingUrl, setBookingUrl] = useState("");
   useEffect(() => {
     fetch(`${config.baseUrl}/api/v1/chat/owner?api_key=${encodeURIComponent(config.apiKey)}`)
       .then((response) => (response.ok ? response.json() : null))
-      .then((owner) => owner?.name && setOwnerName(owner.name))
+      .then((owner) => {
+        if (owner?.name) setOwnerName(owner.name);
+        if (owner?.booking_url) setBookingUrl(webUrl(owner.booking_url) ?? "");
+      })
       .catch(() => {});
   }, [config.baseUrl, config.apiKey]);
   const greeting =
@@ -145,6 +150,13 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
   });
 
   const isStreaming = sseState === "streaming";
+
+  // An error message has no status, so it doesn't count as an answer.
+  const answers = messages.filter((m) => m.status && !m.streaming).length;
+  const [skippedAt, setSkippedAt] = useState(0);
+  const [booked, setBooked] = useState(false);
+  const offerBooking =
+    !!bookingUrl && !booked && !isStreaming && isBookingDue(answers) && skippedAt !== answers;
 
   /** Core send function — adds user bubble, creates empty assistant bubble, starts SSE */
   const sendQuestion = useCallback(
@@ -310,6 +322,14 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
                 <SuggestedQuestions
                   questions={config.suggestedQuestions}
                   onSelect={(q) => sendQuestion(q)}
+                />
+              )}
+
+              {offerBooking && (
+                <BookingPrompt
+                  url={bookingUrl}
+                  onBook={() => setBooked(true)}
+                  onSkip={() => setSkippedAt(answers)}
                 />
               )}
 

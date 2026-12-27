@@ -26,6 +26,7 @@ from app.graph.state import ChatContext, Source
 from app.retrieval.passages import Section, open_source
 from app.storage.conversations import MAX_SESSION_ID_LENGTH, was_cited
 from app.storage.db import owner_session
+from app.storage.owner_settings import load_owner_settings
 from app.storage.profiles import owner_name
 
 logger = logging.getLogger(__name__)
@@ -165,6 +166,9 @@ async def source(
 
 @router.get("/owner")
 async def owner(request: Request, caller: Caller) -> dict:
-    """Whose assistant this is, so the widget needn't be told in its embed code."""
-    async with owner_session(request.app.state.sessions, caller.owner_id) as session:
-        return {"name": await owner_name(session, caller.owner_id)}
+    """What the widget shows: whose assistant it is, and where to book a chat."""
+    sessions = request.app.state.sessions
+    async with owner_session(sessions, caller.owner_id) as session:
+        name = await owner_name(session, caller.owner_id)
+    settings = await load_owner_settings(sessions, caller.owner_id)
+    return {"name": name, "booking_url": settings.booking_url}

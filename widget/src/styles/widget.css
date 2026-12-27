@@ -770,3 +770,37 @@
   text-decoration: underline;
   overflow-wrap: anywhere;
 }
+
+/* ---- Booking prompt ---- */
+.booking-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--primary-light);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  flex-shrink: 0;
+}
+.booking-prompt span {
+  flex: 1;
+}
+.booking-prompt a,
+.booking-prompt button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--primary);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.booking-prompt a {
+  background: var(--primary);
+  color: #fff;
+}
+.booking-prompt button {
+  background: var(--bg);
+  color: var(--primary);
+}

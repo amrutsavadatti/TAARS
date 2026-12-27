@@ -11,14 +11,17 @@ afterEach(() => {
 });
 
 test("a new key is made only after confirming, and shown in the embed code", async () => {
-  const fake = server({ "POST /api/v1/chat-key": [[201, { chat_key: "taars_chat_madeup" }]] });
+  const fake = server({
+    "GET /api/v1/booking": [[200, { url: "" }]],
+    "POST /api/v1/chat-key": [[201, { chat_key: "taars_chat_madeup" }]],
+  });
   const user = userEvent.setup();
   render(<WidgetScreen />);
   const start = () => screen.getByRole("button", { name: /Make a new key and show/ });
 
   await user.click(start());
   await user.click(screen.getByRole("button", { name: "Keep the current one" }));
-  expect(fake).not.toHaveBeenCalled();
+  expect(fake).toHaveBeenCalledTimes(1); // only the booking link was asked for
   await user.click(start());
   await user.click(screen.getByRole("button", { name: "Yes, make a new key" }));
 
