@@ -1,28 +1,15 @@
+# Secrets
+.env
+
 # Python
 .venv/
 __pycache__/
 *.pyc
-*.pyo
-*.egg-info/
+.pytest_cache/
 
-# Environment
-.env
-
-# Data / storage
-data/chroma/
-data/uploads/
-data/conversations.db
-raw_user_files/
-
-# Widget
+# Node
 node_modules/
-widget/node_modules/
 widget/dist/
-
-# Frontend dashboard
-frontend/node_modules
-frontend/node_modules/
-frontend/dist/
 
 # OS
 .DS_Store
