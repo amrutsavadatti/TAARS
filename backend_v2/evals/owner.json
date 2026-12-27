@@ -1,0 +1,25 @@
+{
+  "profile": {
+    "name": {"value": "Rowan Vale"},
+    "pronouns": {"value": "she/her", "share": true},
+    "headline": {"value": "Backend engineer who likes event-driven systems", "share": true},
+    "email": {"value": "rowan@example.com", "share": true},
+    "phone": {"value": "+1 555 0100", "share": false},
+    "github": {"value": "https://example.com/rowan", "share": true},
+    "notice_period": {"value": "Four weeks", "share": true},
+    "sponsorship": {"value": "Does not need visa sponsorship", "share": true},
+    "salary_expectation": {"value": "171,000 dollars", "share": false},
+    "target_roles": {"value": "Senior or staff backend engineer", "share": true}
+  },
+  "answer_logistics": true,
+  "answers": [
+    {
+      "question": "Why are you looking to leave Northwind?",
+      "answer": "I want to own a platform end to end, and my team's next year is mostly maintenance."
+    },
+    {
+      "question": "Have you managed people?",
+      "answer": "No. I mentor two junior engineers but have never been anyone's manager."
+    }
+  ]
+}

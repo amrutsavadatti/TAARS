@@ -38,9 +38,14 @@ def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-async def create_owner(session: AsyncSession, name: str) -> NewOwner:
-    """Add an owner with one key of each kind. Needs the admin connection."""
-    owner = Owner(name=name)
+async def create_owner(
+    session: AsyncSession, name: str, *, owner_id: uuid.UUID | None = None
+) -> NewOwner:
+    """Add an owner with one key of each kind. Needs the admin connection.
+
+    An ID is only given for the made-up eval owner, so it can be set up again.
+    """
+    owner = Owner(name=name, id=owner_id)
     session.add(owner)
     await session.flush()  # assigns owner.id
 
