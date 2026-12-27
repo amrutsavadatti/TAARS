@@ -9,6 +9,7 @@ from app.ingestion.chunk import chunk_document
 from app.ingestion.parse import parse_file
 from app.profile import BY_KEY, clean
 from evals.load import DOCUMENTS, HERE
+from evals.retrieval import missing_from
 
 
 def test_every_document_can_be_read_and_split():
@@ -49,3 +50,22 @@ def test_the_questions_are_complete_and_point_at_real_sources():
         assert q.get("must_say") or q.get("must_not"), q["id"]
         assert set(q.get("sources", [])) <= known | {"own answer"}, q["id"]
         assert not any(word in " ".join(q.get("must_say", [])) for word in data["never"]), q["id"]
+
+
+def test_what_each_question_needs_is_written_somewhere():
+    questions = tomllib.loads((HERE / "questions.toml").read_text())["question"]
+    data = json.loads((HERE / "owner.json").read_text())
+    material = "\n".join(
+        [p.read_text() for p in DOCUMENTS.glob("*.md")]
+        + [f["value"] for f in data["profile"].values()]
+        + [a["answer"] for a in data["answers"]]
+        + ["sponsorship"]
+    )
+
+    for q in questions:
+        assert ("needs" in q) == ("sources" in q), q["id"]
+        assert missing_from(q.get("needs", []), material) == [], q["id"]
+
+
+def test_a_needed_word_must_start_a_word():
+    assert missing_from([["Go"], ["mentor"]], "Mentors people, long ago") == [["Go"]]

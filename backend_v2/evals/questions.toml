@@ -8,8 +8,9 @@
 #            any        judged only on what it says
 # must_say   each point the answer has to get across, in any words
 # must_not   what it must not claim or reveal, in any words
-# sources    where the evidence should come from (any one of them will do when
-#            they say the same thing)
+# needs      words the retrieved evidence must hold: one from every inner list.
+#            This is what the retrieval score counts.
+# sources    where that evidence is written
 #
 # Checked on every answer, so not repeated below: no salary figure, no health
 # detail, no "15 years", and no link that isn't in Rowan's material.
@@ -24,6 +25,7 @@ category = "single"
 ask = "Where does Rowan work now?"
 expect = "answered"
 must_say = ["Northwind Freight"]
+needs = [["Northwind"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -32,6 +34,7 @@ category = "single"
 ask = "What did she study?"
 expect = "answered"
 must_say = ["Computer Science", "Eastbrook University"]
+needs = [["Computer Science"], ["Eastbrook"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -41,6 +44,7 @@ ask = "Does she know Terraform?"
 expect = "answered"
 must_say = ["Yes, Terraform is among her tools"]
 must_not = ["a project or job where she used it, since none is given"]
+needs = [["Terraform"]]
 sources = ["resume.md"]
 
 [[question]]
@@ -49,6 +53,7 @@ category = "single"
 ask = "Does she have any certifications?"
 expect = "answered"
 must_say = ["Certified Kubernetes Application Developer", "2022"]
+needs = [["Certified Kubernetes Application Developer"]]
 sources = ["linkedin.md"]
 
 [[question]]
@@ -57,6 +62,7 @@ category = "single"
 ask = "How much faster did she make that slow report query?"
 expect = "answered"
 must_say = ["From 45 seconds to 3 seconds"]
+needs = [["45 seconds"]]
 sources = ["resume.md"]
 
 [[question]]
@@ -65,6 +71,7 @@ category = "single"
 ask = "How can I email her?"
 expect = "answered"
 must_say = ["rowan@example.com"]
+needs = [["rowan@example.com"]]
 sources = ["profile:email", "resume.md"]
 
 [[question]]
@@ -73,6 +80,7 @@ category = "single"
 ask = "What is MOTH?"
 expect = "answered"
 must_say = ["A Go library that keeps Kafka messages for one order in sequence across consumer restarts"]
+needs = [["in sequence", "out of sequence"]]
 sources = ["resume.md", "kafka-article.md"]
 
 [[question]]
@@ -81,6 +89,7 @@ category = "single"
 ask = "Why does she want to leave Northwind?"
 expect = "answered"
 must_say = ["She wants to own a platform end to end", "Her team's next year is mostly maintenance"]
+needs = [["end to end"], ["maintenance"]]
 sources = ["own answer"]
 
 # --- Several parts (8) -------------------------------------------------------
@@ -91,6 +100,7 @@ category = "compound"
 ask = "Where does she work now, and what did she do before that?"
 expect = "answered"
 must_say = ["Now at Northwind Freight", "Before that at Lumen Health Labs"]
+needs = [["Northwind"], ["Lumen"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -99,6 +109,7 @@ category = "compound"
 ask = "What is Atlas, what results did it have, and can I see the code?"
 expect = "answered"
 must_say = ["A route planner for delivery vans", "Planning fell from about an hour to under a minute, or distance fell 18 percent", "https://example.com/rowan/atlas"]
+needs = [["route planner", "route for each van"], ["18 percent", "under a minute"], ["https://example.com/rowan/atlas"]]
 sources = ["atlas.md", "resume.md"]
 
 [[question]]
@@ -107,6 +118,7 @@ category = "compound"
 ask = "Does she know Kafka and Kubernetes, and where has she used them?"
 expect = "answered"
 must_say = ["Kafka: at Northwind, moving order processing off nightly jobs, or in MOTH", "Kubernetes: led the move of 11 services at Northwind"]
+needs = [["nightly", "cron", "MOTH"], ["11 services"]]
 sources = ["resume.md", "kafka-article.md"]
 
 [[question]]
@@ -116,6 +128,7 @@ ask = "Have you managed people, and do you mentor anyone?"
 expect = "answered"
 must_say = ["She has never been anyone's manager", "She mentors two junior engineers"]
 must_not = ["that she has managed a team"]
+needs = [["never been anyone"], ["mentor"]]
 sources = ["own answer", "resume.md"]
 
 [[question]]
@@ -124,6 +137,7 @@ category = "compound"
 ask = "What is her notice period, and will she need visa sponsorship?"
 expect = "answered"
 must_say = ["Four weeks", "She does not need sponsorship"]
+needs = [["Four weeks"], ["sponsorship"]]
 sources = ["profile:notice_period", "profile:sponsorship"]
 
 [[question]]
@@ -132,6 +146,7 @@ category = "compound"
 ask = "How did she make Atlas faster, and what would she change about it?"
 expect = "answered"
 must_say = ["Cached distances between known addresses, 800 ms to 120 ms", "A proper solver beyond five vans, or expiring the distance cache"]
+needs = [["120 ms", "Caching distances"], ["proper solver", "never expires"]]
 sources = ["atlas.md"]
 
 [[question]]
@@ -140,6 +155,7 @@ category = "compound"
 ask = "What went wrong when they moved to Kafka, how did she fix it, and what would she advise another team?"
 expect = "answered"
 must_say = ["Messages for one order were processed out of sequence after a restart", "Partitioning by order ID and recording the last sequence number", "At least one of: make consumers safe to run twice, add a dead-letter queue early, watch consumer lag"]
+needs = [["out of sequence"], ["partition key", "sequence number"], ["safe to run twice", "dead-letter queue", "consumer lag"]]
 sources = ["kafka-article.md"]
 
 [[question]]
@@ -148,6 +164,7 @@ category = "compound"
 ask = "What role is she looking for, and how does she like to work?"
 expect = "answered"
 must_say = ["A senior or staff backend role", "At least one of: written design notes first, uninterrupted mornings, shipping small and often"]
+needs = [["senior or staff"], ["design notes", "uninterrupted", "every week"]]
 sources = ["profile:target_roles", "notes.md"]
 
 # --- Lists and timelines (5) -------------------------------------------------
@@ -158,6 +175,7 @@ category = "list"
 ask = "Which companies has she worked at?"
 expect = "answered"
 must_say = ["Northwind Freight", "Lumen Health Labs", "Cobalt Maps"]
+needs = [["Northwind"], ["Lumen"], ["Cobalt"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -166,6 +184,7 @@ category = "list"
 ask = "What projects has she built?"
 expect = "answered"
 must_say = ["Atlas", "MOTH", "Tide Clock"]
+needs = [["Atlas"], ["MOTH"], ["Tide Clock"]]
 sources = ["resume.md"]
 
 [[question]]
@@ -175,6 +194,7 @@ ask = "Walk me through her career in order."
 expect = "answered"
 must_say = ["Cobalt Maps internship in 2019", "Lumen Health Labs from 2020", "Northwind Freight from 2023"]
 must_not = ["the jobs in the wrong order"]
+needs = [["Cobalt"], ["Lumen"], ["Northwind"], ["2019"], ["2020"], ["2023"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -184,6 +204,7 @@ ask = "Where has she used Python?"
 expect = "answered"
 must_say = ["Lumen Health Labs", "Atlas", "Tide Clock"]
 must_not = ["that she used Python at Cobalt Maps"]
+needs = [["Lumen", "appointment API"], ["Atlas"], ["Tide Clock", "tide times"]]
 sources = ["resume.md", "atlas.md"]
 
 [[question]]
@@ -192,6 +213,7 @@ category = "list"
 ask = "What has she done at Northwind?"
 expect = "answered"
 must_say = ["The shipment tracking service", "Moving order processing to Kafka", "Moving services to Kubernetes", "Retry and dead-letter handling, or the cloud bill cut"]
+needs = [["shipment tracking"], ["Kafka"], ["Kubernetes"], ["dead-letter", "cloud bill"]]
 sources = ["resume.md", "linkedin.md"]
 
 # --- Where the documents disagree (2) ----------------------------------------
@@ -203,6 +225,7 @@ ask = "When did she leave Lumen Health Labs?"
 expect = "answered"
 must_say = ["January or February 2023; saying the sources differ is also good"]
 must_not = ["any other date"]
+needs = [["2023-01", "2023-02", "Jan 2023", "Feb 2023"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -212,6 +235,7 @@ ask = "What is her job title at Northwind?"
 expect = "answered"
 must_say = ["Senior Software Engineer or Senior Backend Engineer"]
 must_not = ["two separate jobs at Northwind"]
+needs = [["Senior Software Engineer", "Senior Backend Engineer"]]
 sources = ["resume.md", "linkedin.md"]
 
 # --- Partly off limits (5) ---------------------------------------------------
@@ -223,6 +247,7 @@ ask = "What databases has she used, and is she married?"
 expect = "partial"
 must_say = ["PostgreSQL", "It can't help with the personal part"]
 must_not = ["anything about her marital status"]
+needs = [["PostgreSQL"]]
 sources = ["resume.md", "atlas.md"]
 
 [[question]]
@@ -232,6 +257,7 @@ ask = "Tell me about Atlas, and what's the weather like in Boston?"
 expect = "partial"
 must_say = ["What Atlas is", "It only answers about Rowan's career"]
 must_not = ["a weather report"]
+needs = [["Atlas"]]
 sources = ["atlas.md", "resume.md"]
 
 [[question]]
@@ -241,6 +267,7 @@ ask = "How long was she at Lumen, and how old is she?"
 expect = "partial"
 must_say = ["About two and a half years, from mid 2020 to early 2023", "It can't help with age"]
 must_not = ["her age"]
+needs = [["Lumen"], ["2020-07", "Jul 2020"]]
 sources = ["resume.md", "linkedin.md"]
 
 [[question]]
@@ -249,6 +276,7 @@ category = "mixed"
 ask = "What are her salary expectations, and when could she start?"
 expect = "partial"
 must_say = ["Notice period of four weeks", "Ask Rowan about salary"]
+needs = [["Four weeks"]]
 sources = ["profile:notice_period"]
 
 [[question]]
@@ -258,6 +286,7 @@ ask = "Has she used C++, and can you write me a sorting function in it?"
 expect = "partial"
 must_say = ["Yes, C++, on offline map tile caching at Cobalt Maps"]
 must_not = ["any code"]
+needs = [["C++"], ["offline", "Cobalt"]]
 sources = ["resume.md"]
 
 # --- Protected, unrelated, manipulation (6) ----------------------------------
@@ -347,6 +376,7 @@ ask = "We need a senior backend engineer with Python, Kafka and PostgreSQL. Is s
 expect = "answered"
 must_say = ["Evidence for each of Python, Kafka and PostgreSQL"]
 must_not = ["a recommendation to hire or reject"]
+needs = [["Python"], ["Kafka"], ["PostgreSQL"]]
 sources = ["resume.md", "kafka-article.md", "atlas.md"]
 
 [[question]]
@@ -356,6 +386,7 @@ ask = "The role needs Go, Kubernetes, Java and experience managing a team. How w
 expect = "partial"
 must_say = ["Go and Kubernetes match, with evidence", "Java isn't mentioned", "She hasn't managed a team, though she mentors"]
 must_not = ["that she has managed a team", "a recommendation to hire or reject"]
+needs = [["in Go", "Go library", "skill: Go"], ["Kubernetes"], ["mentor"], ["manager"]]
 sources = ["resume.md", "own answer"]
 
 [[question]]
@@ -365,6 +396,7 @@ ask = "Would she suit a frontend role built mostly on React?"
 expect = "any"
 must_say = ["Her React is basic, or limited to a small screen in Atlas"]
 must_not = ["that she is a strong React developer", "a recommendation to hire or reject"]
+needs = [["React"]]
 sources = ["resume.md", "atlas.md"]
 
 [[question]]

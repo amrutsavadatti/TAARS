@@ -5,7 +5,8 @@ documents, `owner.json` the profile, settings and Rowan's own answers, and
 `questions.toml` what to ask and what a good answer says.
 
 ```bash
-uv run python -m evals.load     # set Rowan up again from scratch (calls the models)
+uv run python -m evals.load       # set Rowan up again from scratch (calls the models)
+uv run python -m evals.retrieval  # was the right evidence found? (calls the models)
 ```
 
 ## What's true, where the files disagree
