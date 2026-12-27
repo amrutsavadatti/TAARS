@@ -35,6 +35,11 @@ def _info(fact: Fact) -> FactInfo:
     )
 
 
+def full_title(title: str, organization: str | None) -> str:
+    """How a fact is named to models and visitors: "Engineer at Northwind"."""
+    return f"{title} at {organization}" if organization else title
+
+
 def has_skill(fact: FactInfo, skill: str) -> bool:
     named = (*fact.skills, fact.title) if fact.kind == "skill" else fact.skills
     return any(same_skill(skill, name) for name in named)

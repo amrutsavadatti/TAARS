@@ -1,22 +1,16 @@
 """Split a visitor's message into parts and say what kind of thing each one asks.
 
 The model only labels. Code decides what gets answered, and anything it can't
-read is declined. To try it with the real model:
+read is declined."""
 
-    uv run python -m app.graph.analyze "Do they know Rust, and are they married?"
-"""
-
-import asyncio
 import json
 import logging
-import sys
 from typing import get_args
 
 from pydantic import BaseModel, ConfigDict
 
-from app.config import Settings
-from app.graph.state import QuestionPart, QuestionType, Scope, is_researched
-from app.llm import LLMClient, create_llm
+from app.graph.state import QuestionPart, QuestionType, Scope
+from app.llm import LLMClient
 from app.storage.conversations import Turn
 
 logger = logging.getLogger(__name__)
@@ -116,14 +110,3 @@ async def split_into_parts(question: str, history: list[Turn], llm: LLMClient) -
     except ValueError:
         logger.warning("The model's labels couldn't be read, trying once more")
         return _read_reply(await llm.complete(SYSTEM_PROMPT, user, schema), question)
-
-
-async def _show(question: str) -> None:
-    parts = await split_into_parts(question, [], create_llm(Settings()))
-    for part in parts:
-        answered = "answer " if is_researched(part, answer_logistics=False) else "decline"
-        print(f"{answered}  {part.scope:<12} {part.type:<9} {part.text}")
-
-
-if __name__ == "__main__":
-    asyncio.run(_show(sys.argv[1]))

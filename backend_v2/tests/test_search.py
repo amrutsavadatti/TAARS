@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.retrieval import debug
 from app.retrieval.hybrid import CANDIDATES, hybrid_search
 from app.storage.db import create_engine, create_session_factory, owner_session
 from app.storage.models import EMBEDDING_DIMENSIONS, Document, StoredChunk
@@ -157,31 +156,3 @@ def test_a_blank_question_is_not_embedded(owner):
 
     assert search(owner, "   ", embedder) == []
     assert embedder.texts == []
-
-
-@pytest.fixture
-def command(monkeypatch):
-    class Settings:
-        app_database_url = APP_URL
-
-    monkeypatch.setattr(debug, "Settings", Settings)
-    monkeypatch.setattr(debug, "create_embedder", lambda settings: Embedder())
-    return lambda key, question: asyncio.run(debug.search(key, question))
-
-
-def test_the_command_shows_both_ranks(owner, command):
-    add_document(owner, ("Cooked dinner.", 0.9), ("Used PostgreSQL.", 0.5))
-
-    lines = command(owner.owner_key, "PostgreSQL").splitlines()
-
-    assert lines[0].split() == ["#", "score", "meaning", "keyword", "chunk"]
-    assert lines[1].split()[:4] == ["1", "0.0325", "2", "1"]
-    assert lines[2].strip() == "Used PostgreSQL."
-    assert lines[3].split()[:4] == ["2", "0.0164", "1", "-"]
-
-
-@pytest.mark.parametrize("which", ["chat_key", "wrong"])
-def test_the_command_needs_an_owner_key(owner, command, which):
-    key = owner.chat_key if which == "chat_key" else "wrong"
-
-    assert command(key, "Python") == "That isn't an owner key."

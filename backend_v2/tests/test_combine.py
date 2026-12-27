@@ -4,9 +4,9 @@ from sqlalchemy import select
 
 from app.storage.db import owner_session
 from app.storage.models import Fact, Link
-from tests.conftest import make_owner
+from tests.conftest import make_owner, key
 from tests.test_lookups import add, chunk, fact, link, run
-from tests.test_similar import URL, client, key  # noqa: F401  (client is a fixture)
+from tests.test_similar import URL, client  # noqa: F401  (client is a fixture)
 
 WORK = "https://example.com/work"
 

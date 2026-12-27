@@ -4,28 +4,16 @@ It runs before anything is stored or indexed, so a visitor's clever question has
 nothing to find. Code patterns catch plain statements. A model points at the
 ones worded otherwise, and code does the removing: nothing the model writes is
 kept. Neither is certain, so the owner is told what went and still reviews.
-
-Text already stored is cleaned with:
-
-    uv run python -m app.ingestion.private            # only says what would go
-    uv run python -m app.ingestion.private --apply
+reclean.py does the same to documents that are already stored.
 """
 
-import asyncio
 import json
 import re
-import sys
 from dataclasses import replace
 from typing import NamedTuple
 
-from sqlalchemy import select, update
-
-from app.config import Settings
-from app.embeddings import create_embedder
 from app.ingestion.parse.blocks import Block
-from app.llm import LLMClient, create_llm
-from app.storage.db import create_engine, create_session_factory, owner_session
-from app.storage.models import Document, Fact, Owner, StoredChunk
+from app.llm import LLMClient
 
 REMOVED = "(private details removed)"
 CATEGORIES = ("pay", "age", "health", "marital status")
@@ -160,69 +148,3 @@ async def scrub_blocks(llm: LLMClient, blocks: list[Block]) -> tuple[list[Block]
     return cleaned, [
         {"category": r.category, "place": _place(cleaned, r.text_number)} for r in removed
     ]
-
-
-async def clean_stored(sessions, llm: LLMClient, embedder, owner_id, *, apply: bool) -> list[str]:
-    """Clean what one owner's documents already hold. A line for each removal."""
-    async with owner_session(sessions, owner_id) as session:
-        documents = list(await session.scalars(select(Document).where(Document.owner_id == owner_id)))
-    report = []
-    for document in documents:
-        async with owner_session(sessions, owner_id) as session:
-            mine = lambda model: select(model).where(model.document_id == document.id)
-            chunks = list(await session.scalars(mine(StoredChunk).order_by(StoredChunk.position)))
-            facts = list(await session.scalars(mine(Fact)))
-        fields = [(chunk, "content") for chunk in chunks]
-        fields += [(f, name) for f in facts for name in ("summary", "source_text") if getattr(f, name)]
-        texts, removed = await scrub(llm, [getattr(row, name) for row, name in fields])
-        if not removed:
-            continue
-        changed = [(row, name, text) for (row, name), text in zip(fields, texts, strict=True)
-                   if text != getattr(row, name)]
-        places = []
-        for removal in removed:
-            row, name = fields[removal.text_number]
-            place = row.context.split(" > ")[-1] if name == "content" else row.title
-            places.append({"category": removal.category, "place": place[:100]})
-        places = list({(p["category"], p["place"]): p for p in places}.values())
-        report += [f"{document.filename}: {p['category']} under '{p['place']}'" for p in places]
-        if not apply:
-            continue
-        rewritten = [(row, text) for row, name, text in changed if name == "content"]
-        vectors = await embedder.embed([f"{row.context}\n{text}" for row, text in rewritten]) if rewritten else []
-        async with owner_session(sessions, owner_id) as session:
-            for (row, text), vector in zip(rewritten, vectors, strict=True):
-                await session.execute(
-                    update(StoredChunk).where(StoredChunk.id == row.id).values(content=text, embedding=vector)
-                )
-            for row, name, text in changed:
-                if name != "content":
-                    await session.execute(update(Fact).where(Fact.id == row.id).values({name: text}))
-            await session.execute(
-                update(Document).where(Document.id == document.id).values(removed=document.removed + places)
-            )
-    return report
-
-
-async def _main(apply: bool) -> None:
-    settings = Settings()
-    admin = create_engine(settings.admin_database_url)  # only the admin may list owners
-    app = create_engine(settings.app_database_url)
-    llm, embedder = create_llm(settings), create_embedder(settings)
-    try:
-        async with create_session_factory(admin)() as session:
-            owners = (await session.execute(select(Owner.id, Owner.name))).all()
-        for owner_id, name in owners:
-            found = await clean_stored(
-                create_session_factory(app), llm, embedder, owner_id, apply=apply
-            )
-            print(f"{name}: {len(found)} to remove" if not apply else f"{name}: {len(found)} removed")
-            for line in found:
-                print(f"  {line}")
-    finally:
-        await admin.dispose()
-        await app.dispose()
-
-
-if __name__ == "__main__":
-    asyncio.run(_main("--apply" in sys.argv))

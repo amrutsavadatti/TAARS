@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ingestion.parse.urls import find_links
+from app.retrieval.facts import full_title
 from app.retrieval.links import link_title
 from app.storage.db import owner_session
 from app.storage.live import live_chunks, live_facts, live_links
@@ -37,7 +38,7 @@ async def describe_sources(
         ):
             fact_links.setdefault(link.fact_id, {})[link.url] = None
         for fact in await session.scalars(live_facts(owner_id).where(Fact.id.in_(ids))):
-            title = f"{fact.title} at {fact.organization}" if fact.organization else fact.title
+            title = full_title(fact.title, fact.organization)
             found[fact.id] = [("fact", title, url) for url in fact_links.get(fact.id, [None])]
 
         chunks = await session.scalars(live_chunks(owner_id).where(StoredChunk.id.in_(ids)))

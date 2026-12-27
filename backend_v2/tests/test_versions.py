@@ -12,7 +12,7 @@ from app.storage.db import create_engine as create_async_engine
 from app.storage.db import create_session_factory, owner_session
 from app.storage.live import live_chunks
 from app.storage.models import Document
-from tests.conftest import APP_URL, make_owner
+from tests.conftest import APP_URL, key, make_owner
 from tests.test_jobs import admin, wait_for_status
 
 OLD = b"# Parcel Tracker\n\nThe old description."
@@ -33,10 +33,6 @@ def client(migrated_db, monkeypatch, tmp_path):
 @pytest.fixture
 def owner(migrated_db):
     return make_owner("Maya Example")
-
-
-def key(owner) -> dict:
-    return {"X-API-Key": owner.owner_key}
 
 
 def send(client, owner, path, data):

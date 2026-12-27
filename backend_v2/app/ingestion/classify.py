@@ -1,21 +1,12 @@
 """Label a document by type. The type later decides how it is split into chunks.
-
-To label a file with the real model:
-
-    uv run python -m app.ingestion.classify path/to/file
 """
 
-import asyncio
 import logging
 import re
-import sys
-from pathlib import Path
 from typing import Literal, get_args
 
-from app.config import Settings
-from app.ingestion.parse import parse_file
 from app.ingestion.parse.blocks import Block, as_text
-from app.llm import LLMClient, create_llm
+from app.llm import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -52,12 +43,3 @@ async def classify(llm: LLMClient, filename: str, blocks: list[Block]) -> Docume
     text = "\n".join(as_text(block) for block in blocks)
     user = f"Filename: {filename}\n<document>\n{text[:MAX_CHARS]}\n</document>"
     return _read_label(await llm.complete(SYSTEM_PROMPT, user))
-
-
-async def _label_file(path: Path) -> None:
-    blocks = parse_file(path.name, path.read_bytes())
-    print(await classify(create_llm(Settings()), path.name, blocks))
-
-
-if __name__ == "__main__":
-    asyncio.run(_label_file(Path(sys.argv[1])))

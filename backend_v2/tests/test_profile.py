@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app import main
 from app.profile import FIELDS
 from app.storage.db import create_engine, create_session_factory, owner_session
-from tests.conftest import APP_URL, make_owner
+from tests.conftest import APP_URL, key, make_owner
 
 
 @pytest.fixture
@@ -17,10 +17,6 @@ def client(migrated_db, monkeypatch):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     with TestClient(main.app) as client:
         yield client
-
-
-def key(owner):
-    return {"X-API-Key": owner.owner_key}
 
 
 def save(client, owner, **fields):

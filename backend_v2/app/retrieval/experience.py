@@ -12,7 +12,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.retrieval.facts import FactInfo, has_skill, lookup_facts
+from app.retrieval.facts import FactInfo, lookup_facts
 from app.text import mentions
 
 

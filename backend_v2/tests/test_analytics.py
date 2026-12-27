@@ -7,10 +7,10 @@ import uuid
 from app import main
 from app.storage.conversations import Turn, save_turn
 from app.topics import group_questions
-from tests.conftest import make_owner
+from tests.conftest import make_owner, key
 from tests.fakes import FakeLLM
 from tests.test_lookups import add, chunk, fact, run
-from tests.test_similar import client, key  # noqa: F401  (client is a fixture)
+from tests.test_similar import client  # noqa: F401  (client is a fixture)
 
 URL = "/api/v1/analytics"
 

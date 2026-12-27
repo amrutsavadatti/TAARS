@@ -1,27 +1,20 @@
 """Turn a document into facts and links, each pointing back to where it came from.
 
 The model proposes facts. Code checks them against the document, and collects
-the links itself. To see what a file gives:
-
-    uv run python -m app.ingestion.extract path/to/file resume
+the links itself.
 """
 
-import asyncio
 import json
 import logging
 import re
-import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from app.config import Settings
 from app.ingestion.chunk import Chunk, chunk_document
-from app.ingestion.parse import parse_file
 from app.ingestion.parse.blocks import Block, as_text
-from app.llm import LLMClient, create_llm
+from app.llm import LLMClient
 from app.text import mentions, plain
 
 logger = logging.getLogger(__name__)
@@ -265,20 +258,3 @@ async def extract(
     checked = (_check(fact, blocks, chunks, document_type) for fact in reported)
     facts = _merge([fact for fact in checked if fact])
     return Extracted(facts, _collect_links(blocks, chunks, facts))
-
-
-async def _show(path: Path, document_type: str) -> None:
-    blocks = parse_file(path.name, path.read_bytes())
-    found = await extract(create_llm(Settings()), blocks, document_type, path.name)
-    for fact in found.facts:
-        dates = f"{fact.start_date or '?'} to {'present' if fact.is_current else fact.end_date or '?'}"
-        print(f"{fact.kind}: {fact.title} | {fact.organization or '-'} | {dates}")
-        print(f"    skills: {', '.join(fact.skills) or '-'}")
-        print(f"    from [{fact.source_block}] {fact.source_text[:80]!r}")
-    for link in found.links:
-        owner = found.facts[link.fact].title if link.fact is not None else "-"
-        print(f"link: {link.text} -> {link.url} (belongs to: {owner})")
-
-
-if __name__ == "__main__":
-    asyncio.run(_show(Path(sys.argv[1]), sys.argv[2]))

@@ -1,7 +1,7 @@
 """The owner's name has one home. Every person here is made up."""
 
-from tests.conftest import make_owner
-from tests.test_similar import client, key  # noqa: F401  (client is a fixture)
+from tests.conftest import make_owner, key
+from tests.test_similar import client  # noqa: F401  (client is a fixture)
 
 PROFILE = "/api/v1/profile"
 

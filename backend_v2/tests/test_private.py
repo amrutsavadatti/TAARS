@@ -8,7 +8,8 @@ import pytest
 from app import main
 from app.ingestion.flags import flags
 from app.ingestion.parse import parse_file
-from app.ingestion.private import REMOVED, clean_stored, scrub, scrub_blocks
+from app.ingestion.private import REMOVED, scrub, scrub_blocks
+from app.ingestion.reclean import clean_stored
 from app.storage.db import create_engine, create_session_factory
 from tests.conftest import APP_URL, make_owner
 from tests.test_jobs import admin

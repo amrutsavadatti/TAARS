@@ -25,10 +25,10 @@ class Settings(BaseSettings):
     # Questions per day from one IP address, and in one session, for each owner.
     chat_daily_limit: int = 30
 
-    # Sends each chat to LangSmith: questions, passages found and answers.
     # Locks sign-in for a while after wrong passwords. Only switch it off on your
     # own machine.
     login_throttle: bool = True
+    # Sends each chat to LangSmith: questions, passages found and answers.
     trace_chat: bool = False
     langsmith_api_key: SecretStr | None = None
     langsmith_endpoint: str = "https://api.smith.langchain.com"

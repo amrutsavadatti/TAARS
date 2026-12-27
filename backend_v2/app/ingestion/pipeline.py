@@ -71,7 +71,7 @@ async def _save(
 async def process_document(
     job: Job, sessions, storage: FileStorage, llm: LLMClient, embedder: Embedder
 ) -> None:
-    """Parse, classify, extract and index. Review comes in a later task."""
+    """Parse, remove private details, classify, extract and index. The owner reviews it after."""
     this_document = (Document.owner_id == job.owner_id, Document.id == job.document_id)
 
     async with owner_session(sessions, job.owner_id) as session:

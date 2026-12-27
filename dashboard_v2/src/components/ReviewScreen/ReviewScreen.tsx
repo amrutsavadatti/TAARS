@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { approveDocument, changeItem, type Detail, getDocument, type Kind } from "../../api/documents";
-import { EditableItem, type FieldSpec } from "../EditableItem/EditableItem";
-import { CHUNK_FIELDS, FACT_FIELDS } from "../EditableItem/fields";
 import { SimilarEntries } from "../SimilarEntries/SimilarEntries";
-import { Pager } from "../Pager/Pager";
 import { Tabs } from "../Tabs/Tabs";
-import { usePager } from "../Pager/usePager";
-
-const LINK_FIELDS: FieldSpec[] = [{ name: "url", label: "Web address" }];
+import { FactList } from "./FactList";
+import { LinkList } from "./LinkList";
+import { RemovedDetails } from "./RemovedDetails";
+import { SectionList } from "./SectionList";
 
 export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -15,9 +13,6 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
   const [approving, setApproving] = useState(false);
   const [tab, setTab] = useState<Kind>("facts");
   const [settling, setSettling] = useState(false);
-  const factPages = usePager(detail?.facts.length ?? 0, 4);
-  const chunkPages = usePager(detail?.chunks.length ?? 0, 1);
-  const linkPages = usePager(detail?.links.length ?? 0, 6);
 
   const load = useCallback(async () => {
     setError("");
@@ -81,22 +76,7 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      {detail.removed.length > 0 && (
-        <details className="removed">
-          <summary>Private details were removed ({detail.removed.length})</summary>
-          <p className="muted">
-            Your pay, age, health and marital status are never stored or shown to visitors. Your
-            file is unchanged. If something else was taken out, type it back into its section.
-          </p>
-          <ul>
-            {detail.removed.map(({ category, place }, index) => (
-              <li key={index}>
-                {category} under “{place}”
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <RemovedDetails removed={detail.removed} />
       <SimilarEntries
         documentId={id}
         refreshKey={JSON.stringify([detail.approved_at, detail.facts, detail.chunks])}
@@ -119,74 +99,16 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
           Text sections and facts are kept separately. If a mistake shows in both, correct both.
         </p>
         <div hidden={tab !== "facts"}>
-      <ul className="items">
-        {detail.facts.map((fact, index) => (
-          <EditableItem
-            hidden={factPages.hidden(index)}
-            key={fact.id}
-            name={fact.title}
-            item={fact}
-            fields={FACT_FIELDS}
-            onChange={(values) => change("facts", fact.id, values)}
-          >
-            <strong>{fact.title}</strong>
-            {fact.organization && ` at ${fact.organization}`}
-            <div className="muted">
-              {[
-                fact.kind,
-                (fact.start_date || fact.end_date || fact.is_current) &&
-                  `${fact.start_date ?? "?"} to ${fact.is_current ? "now" : (fact.end_date ?? "?")}`,
-                fact.skills.join(", "),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
-            {fact.summary}
-          </EditableItem>
-        ))}
-      </ul>
-          <Pager pager={factPages} />
+          <FactList facts={detail.facts} onChange={(item, values) => change("facts", item, values)} />
         </div>
         <div hidden={tab !== "chunks"}>
-      <ul className="items">
-        {detail.chunks.map((chunk, index) => (
-          <EditableItem
-            hidden={chunkPages.hidden(index)}
-            key={chunk.id}
-            name={`section ${index + 1}`}
-            item={chunk}
-            fields={CHUNK_FIELDS}
-            onChange={(values) => change("chunks", chunk.id, values)}
-          >
-            <div className="muted">{chunk.context}</div>
-            {chunk.flags.length > 0 && (
-              <p className="flag">
-                Contains a {chunk.flags.join(" and a ")}. Visitors may be told it, so leave this
-                section out if you don’t want that.
-              </p>
-            )}
-            {chunk.content}
-          </EditableItem>
-        ))}
-      </ul>
-          <Pager pager={chunkPages} />
+          <SectionList
+            chunks={detail.chunks}
+            onChange={(item, values) => change("chunks", item, values)}
+          />
         </div>
         <div hidden={tab !== "links"}>
-      <ul className="items">
-        {detail.links.map((link, index) => (
-          <EditableItem
-            hidden={linkPages.hidden(index)}
-            key={link.id}
-            name={`link ${link.url}`}
-            item={link}
-            fields={LINK_FIELDS}
-            onChange={(values) => change("links", link.id, values)}
-          >
-            <strong>{link.text}</strong> {link.url}
-          </EditableItem>
-        ))}
-      </ul>
-          <Pager pager={linkPages} />
+          <LinkList links={detail.links} onChange={(item, values) => change("links", item, values)} />
         </div>
       </div>
     </>

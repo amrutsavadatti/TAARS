@@ -120,86 +120,86 @@ export function AnswersScreen(props: {
         ]}
       />
       <div hidden={tab !== "gaps"}>
-      {gaps.length === 0 && <p className="muted">Nothing is waiting for an answer.</p>}
-      <ul className="items">
-        {gaps.map((gap, index) => (
-          <li key={gap.id} hidden={gapPages.hidden(index)}>
-            {/* Visitors wrote this. React shows it as plain text. */}
-            <div className="view">{gap.question}</div>
-            <div className="muted">Asked {gap.times_asked === 1 ? "once" : `${gap.times_asked} times`}</div>
-            <div className="actions">
-              <button
-                aria-label={`Answer: ${gap.question}`}
-                onClick={() => write({ question: gap.question, answer: "", gapId: gap.id })}
-              >
-                Answer
-              </button>
-              <button
-                aria-label={`Dismiss: ${gap.question}`}
-                disabled={busy}
-                onClick={() => void run(() => dismissGap(gap.id))}
-              >
-                Dismiss
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+        {gaps.length === 0 && <p className="muted">Nothing is waiting for an answer.</p>}
+        <ul className="items">
+          {gaps.map((gap, index) => (
+            <li key={gap.id} hidden={gapPages.hidden(index)}>
+              {/* Visitors wrote this. React shows it as plain text. */}
+              <div className="view">{gap.question}</div>
+              <div className="muted">Asked {gap.times_asked === 1 ? "once" : `${gap.times_asked} times`}</div>
+              <div className="actions">
+                <button
+                  aria-label={`Answer: ${gap.question}`}
+                  onClick={() => write({ question: gap.question, answer: "", gapId: gap.id })}
+                >
+                  Answer
+                </button>
+                <button
+                  aria-label={`Dismiss: ${gap.question}`}
+                  disabled={busy}
+                  onClick={() => void run(() => dismissGap(gap.id))}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
         <Pager pager={gapPages} />
       </div>
       <div hidden={tab !== "saved"}>
-      {answers?.length === 0 && <p className="muted">You haven't written any yet.</p>}
-      <ul className="items">
-        {answers?.map((entry, index) => (
-          <li
-            key={entry.id}
-            hidden={savedPages.hidden(index)}
-            className={entry.active ? undefined : "excluded"}
-          >
-            <div className="view">
-              <strong>{entry.question}</strong>
-              <br />
-              {entry.answer}
-            </div>
-            <div className="actions">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  aria-label={`Use: ${entry.question}`}
-                  checked={entry.active}
-                  disabled={busy}
-                  onChange={(e) => void run(() => changeAnswer(entry.id, { active: e.target.checked }))}
-                />
-                Use this
-              </label>
-              <button
-                aria-label={`Edit: ${entry.question}`}
-                onClick={() => write({ id: entry.id, question: entry.question, answer: entry.answer })}
-              >
-                Edit
-              </button>
-              {confirming === entry.id ? (
-                <>
-                  <button
-                    className="danger"
-                    onClick={() => {
-                      setConfirming("");
-                      void run(() => deleteAnswer(entry.id));
-                    }}
-                  >
-                    Yes, delete
-                  </button>
-                  <button onClick={() => setConfirming("")}>Keep</button>
-                </>
-              ) : (
-                <button aria-label={`Delete: ${entry.question}`} onClick={() => setConfirming(entry.id)}>
-                  Delete
+        {answers?.length === 0 && <p className="muted">You haven't written any yet.</p>}
+        <ul className="items">
+          {answers?.map((entry, index) => (
+            <li
+              key={entry.id}
+              hidden={savedPages.hidden(index)}
+              className={entry.active ? undefined : "excluded"}
+            >
+              <div className="view">
+                <strong>{entry.question}</strong>
+                <br />
+                {entry.answer}
+              </div>
+              <div className="actions">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    aria-label={`Use: ${entry.question}`}
+                    checked={entry.active}
+                    disabled={busy}
+                    onChange={(e) => void run(() => changeAnswer(entry.id, { active: e.target.checked }))}
+                  />
+                  Use this
+                </label>
+                <button
+                  aria-label={`Edit: ${entry.question}`}
+                  onClick={() => write({ id: entry.id, question: entry.question, answer: entry.answer })}
+                >
+                  Edit
                 </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+                {confirming === entry.id ? (
+                  <>
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        setConfirming("");
+                        void run(() => deleteAnswer(entry.id));
+                      }}
+                    >
+                      Yes, delete
+                    </button>
+                    <button onClick={() => setConfirming("")}>Keep</button>
+                  </>
+                ) : (
+                  <button aria-label={`Delete: ${entry.question}`} onClick={() => setConfirming(entry.id)}>
+                    Delete
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
         <Pager pager={savedPages} />
       </div>
     </>

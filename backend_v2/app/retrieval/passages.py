@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.retrieval.facts import full_title
 from app.retrieval.pay import without_pay
 from app.retrieval.profile import load_shared
 from app.retrieval.section import read_section
@@ -64,7 +65,7 @@ async def _chunk_behind(
 
 def _fact_passage(fact: Fact) -> Section:
     """For a fact with no passage to show, what it says itself."""
-    title = f"{fact.title} at {fact.organization}" if fact.organization else fact.title
+    title = full_title(fact.title, fact.organization)
     end = "now" if fact.is_current else fact.end_date
     dates = f"{fact.start_date or '?'} to {end or '?'}" if fact.start_date or end else ""
     text = "\n".join(filter(None, [title, dates, fact.summary]))

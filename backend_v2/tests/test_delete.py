@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from tests.conftest import APP_URL, make_owner
+from tests.conftest import APP_URL, key, make_owner
 from tests.fakes import FakeLLM
 from tests.test_jobs import admin, wait_for_status
 
@@ -49,10 +49,6 @@ def client(llm):
 @pytest.fixture
 def owner(llm):
     return make_owner("Maya Example")
-
-
-def key(owner) -> dict:
-    return {"X-API-Key": owner.owner_key}
 
 
 def upload(client, owner, data=DOCUMENT):

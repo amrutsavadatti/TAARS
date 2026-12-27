@@ -86,3 +86,8 @@ def make_owner(name: str) -> NewOwner:
         return owner
 
     return asyncio.run(create())
+
+
+def key(owner) -> dict:
+    """The request header that carries this owner's key."""
+    return {"X-API-Key": owner.owner_key}

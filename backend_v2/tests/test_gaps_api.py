@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app import main
 from app.storage.db import create_engine, create_session_factory
 from app.storage.gaps import save_gaps
-from tests.conftest import APP_URL, make_owner
+from tests.conftest import APP_URL, key, make_owner
 
 URL = "/api/v1/gaps"
 
@@ -28,10 +28,6 @@ def asked(owner, *questions):
         await engine.dispose()
 
     asyncio.run(run())
-
-
-def key(owner):
-    return {"X-API-Key": owner.owner_key}
 
 
 def gaps(client, owner):

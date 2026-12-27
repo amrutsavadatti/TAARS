@@ -1,28 +1,17 @@
 """Look into one part of a question: the model picks tools, then judges what it found.
-
-To try it on what an owner has approved, with the real models:
-
-    uv run python -m app.graph.research OWNER_KEY "How long have they used Python?"
 """
 
-import asyncio
 import json
 import logging
-import sys
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
 from langchain_core.messages import BaseMessage, ToolMessage
 
-from app.config import Settings
-from app.embeddings import create_embedder
 from app.graph.state import ChatContext, Evidence, Finding, QuestionPart
 from app.graph.tools import TOOLS, Found
-from app.keys import find_key
-from app.llm import create_llm
 from app.retrieval.pay import asks_about_pay
 from app.retrieval.profile import ProfileItem
-from app.storage.db import create_engine, create_session_factory
 from app.storage.models import OwnerAnswer
 from app.storage.owner_answers import matching_answers
 
@@ -128,29 +117,3 @@ async def research_part(
     except ValueError:
         logger.warning("No verdict came back for one part of a question")
         return Finding("failed")
-
-
-async def _try(key: str, question: str) -> str:
-    settings = Settings()
-    engine = create_engine(settings.app_database_url)
-    sessions = create_session_factory(engine)
-    try:
-        async with sessions() as session:
-            found = await find_key(session, key)
-        if found is None or found.kind != "owner":
-            return "That isn't an owner key."
-        context = ChatContext(
-            found.owner_id, sessions, create_llm(settings), create_embedder(settings)
-        )
-        finding = await research_part(QuestionPart(question), context)
-        lines = [f"verdict: {finding.verdict}", *finding.notes]
-        lines += [f"- {item.text.replace(chr(10), ' | ')[:150]}" for item in finding.evidence]
-        return "\n".join(lines)
-    finally:
-        await engine.dispose()
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit('Usage: python -m app.graph.research OWNER_KEY "question"')
-    print(asyncio.run(_try(sys.argv[1], sys.argv[2])))

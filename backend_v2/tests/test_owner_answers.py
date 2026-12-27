@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage
 from app import main
 from app.graph import nodes
 from app.graph.state import QuestionPart
-from tests.conftest import APP_URL, make_owner
+from tests.conftest import APP_URL, key, make_owner
 from tests.fakes import FakeLLM
 from tests.test_research import ScriptedModel
 
@@ -49,10 +49,6 @@ def client(migrated_db, monkeypatch, seen):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     with TestClient(main.app) as client:
         yield client
-
-
-def key(owner):
-    return {"X-API-Key": owner.owner_key}
 
 
 def add(client, owner, **body):

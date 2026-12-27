@@ -6,17 +6,13 @@ Headings decide where to split. The document type decides what stays together:
 - project and article: one top-level section, split further only if too long
 - notes and other: paragraphs grouped up to the size limit
 
-A chunk never crosses a top-level section. To see how a file is split:
-
-    uv run python -m app.ingestion.chunk path/to/file resume
+A chunk never crosses a top-level section.
 """
 
 import re
-import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from app.ingestion.parse import parse_file
 from app.ingestion.parse.blocks import Block, Link, as_text
 from app.ingestion.parse.pdf import SECTION_NAMES
 
@@ -321,10 +317,3 @@ def chunk_document(blocks: list[Block], document_type: str, filename: str) -> li
 
     name = f"{LABELS.get(document_type, 'Document')}: {title}"
     return [_chunk(blocks, draft, name) for draft in drafts]
-
-
-if __name__ == "__main__":
-    path = Path(sys.argv[1])
-    found = chunk_document(parse_file(path.name, path.read_bytes()), sys.argv[2], path.name)
-    for chunk in found:
-        print(f"--- {chunk.context}\n{chunk.text}")

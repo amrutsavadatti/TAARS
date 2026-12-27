@@ -1,8 +1,8 @@
 """Text that still holds a left-out wording. Everything here is made up."""
 
-from tests.conftest import make_owner
+from tests.conftest import make_owner, key
 from tests.test_lookups import add, chunk, fact, link
-from tests.test_similar import URL, client, key  # noqa: F401  (client is a fixture)
+from tests.test_similar import URL, client  # noqa: F401  (client is a fixture)
 
 SECTIONS = f"{URL}/sections"
 OLD = "Web Developer at Acme, until July 2024."

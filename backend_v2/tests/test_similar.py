@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.similar import similar
-from tests.conftest import APP_URL, make_owner
+from tests.conftest import APP_URL, key, make_owner
 from tests.test_lookups import add, fact, link
 
 URL = "/api/v1/similar"
@@ -89,10 +89,6 @@ def client(migrated_db, monkeypatch):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     with TestClient(main.app) as client:
         yield client
-
-
-def key(owner):
-    return {"X-API-Key": owner.owner_key}
 
 
 def job(title, organization, end="2024-05"):

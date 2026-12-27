@@ -13,7 +13,7 @@ from langchain.tools import ToolRuntime, tool
 
 from app.graph.state import ChatContext, Evidence
 from app.retrieval.experience import Duration, calculate_experience
-from app.retrieval.facts import FactInfo, lookup_facts
+from app.retrieval.facts import FactInfo, full_title, lookup_facts
 from app.retrieval.hybrid import hybrid_search
 from app.retrieval.links import get_links
 from app.retrieval.pay import without_pay
@@ -40,7 +40,7 @@ def _reply(evidence: list[Evidence], empty: str, *notes: str) -> tuple[str, Foun
 
 
 def _fact_line(fact: FactInfo) -> str:
-    title = f"{fact.title} at {fact.organization}" if fact.organization else fact.title
+    title = full_title(fact.title, fact.organization)
     end = "now" if fact.is_current else fact.end_date
     dates = f"{fact.start_date or '?'} to {end or '?'}" if fact.start_date or end else ""
     skills = f"skills: {', '.join(fact.skills)}" if fact.skills else ""
