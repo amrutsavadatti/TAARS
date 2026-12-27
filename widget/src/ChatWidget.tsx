@@ -247,6 +247,9 @@ export function ChatWidget({
     if (!q || isStreaming) return;
     setInput("");
     sendQuestion(q);
+    // The send button takes the focus, and the box may have grown.
+    textareaRef.current?.focus();
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
   }
 
   /** Auto-resize textarea as user types */
@@ -310,7 +313,7 @@ export function ChatWidget({
     <>
       {/* ----- Floating bubble ----- */}
       <button
-        className="bubble"
+        className={isOpen ? "bubble" : "bubble bubble-waiting"}
         onClick={() => setIsOpen((o) => !o)}
         aria-label={isOpen ? "Close chat" : "Open chat"}
         type="button"
@@ -415,7 +418,6 @@ export function ChatWidget({
                   value={input}
                   onChange={handleInputChange}
                   onKeyDown={handleKeyDown}
-                  disabled={isStreaming}
                 />
                 <button
                   className="send-btn"

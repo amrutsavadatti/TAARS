@@ -14,6 +14,7 @@ import hashlib
 import json
 import uuid
 from typing import NamedTuple
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -36,6 +37,12 @@ PROVIDERS = {
     "gemini": Provider("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/"),
 }
 TEST_SECONDS = 60
+
+
+def free_service(settings: Settings) -> str:
+    """Who receives the data, if the server's model is a free service. Else empty."""
+    host = urlsplit(settings.llm_base_url).hostname
+    return "NVIDIA" if host == "integrate.api.nvidia.com" else ""
 
 
 def _box(settings: Settings) -> Fernet | None:
@@ -65,6 +72,7 @@ class OwnerModels:
         self.sessions = sessions
         self.default = default
         self.box = _box(settings)
+        self.free_service = free_service(settings)
         self.clients: dict[tuple[str, str, str], LLMClient] = {}
 
     def encrypt(self, api_key: str) -> str:

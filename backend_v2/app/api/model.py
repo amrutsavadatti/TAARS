@@ -25,6 +25,7 @@ class ModelOut(BaseModel):
     provider: str  # empty means the server's model
     model: str
     available: bool  # False until the server can keep keys safely
+    free_service: str  # who gets the data of those on the server's model, if it's free
 
 
 class ModelIn(BaseModel):
@@ -42,6 +43,7 @@ async def _current(request: Request, owner_id) -> ModelOut:
         provider=choice["provider"] if choice else "",
         model=choice["model"] if choice else "",
         available=request.app.state.models.box is not None,
+        free_service=request.app.state.models.free_service,
     )
 
 

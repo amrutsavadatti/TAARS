@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { request } from "../../api/client";
+import { MODEL_CHANGED } from "../FreeServiceNotice/FreeServiceNotice";
 
 interface Choice {
   providers: { id: string; name: string }[];
@@ -37,6 +38,7 @@ export function ModelScreen() {
     setBusy(true);
     try {
       arrived(await request<Choice>("PUT", "/model", { provider, model, api_key: apiKey }));
+      window.dispatchEvent(new Event(MODEL_CHANGED));
       setNotice(provider ? "Tested and saved." : "Saved. The server's model is used.");
     } catch (failure) {
       setError((failure as Error).message);

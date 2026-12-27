@@ -119,3 +119,13 @@ def test_a_model_without_tools_does_not_pass():
     problem = asyncio.run(owner_llm.problem_with(FakeLLM('{"ok": true}')))
 
     assert "tool calling" in problem
+
+
+@pytest.mark.parametrize(
+    "address, service",
+    [("https://integrate.api.nvidia.com/v1", "NVIDIA"), ("https://api.openai.com/v1", "")],
+)
+def test_a_free_server_model_is_named(address, service):
+    settings = main.settings.model_copy(update={"llm_base_url": address})
+
+    assert owner_llm.free_service(settings) == service

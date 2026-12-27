@@ -4,6 +4,7 @@ import { type Account, ApiError, logout, me, whenSignedOut } from "../../api/cli
 import { DocumentsScreen } from "../DocumentsScreen/DocumentsScreen";
 import { type Destination, HomeScreen } from "../HomeScreen/HomeScreen";
 import { ChatPreview } from "../ChatPreview/ChatPreview";
+import { FreeServiceNotice } from "../FreeServiceNotice/FreeServiceNotice";
 import { ModelScreen } from "../ModelScreen/ModelScreen";
 import { ProfileScreen } from "../ProfileScreen/ProfileScreen";
 import { SignIn } from "../SignIn/SignIn";
@@ -121,6 +122,7 @@ export function App() {
         )}
         {opened.includes("Documents") && (
           <div hidden={tab !== "Documents"}>
+            <FreeServiceNotice />
             <DocumentsScreen
               destination={destination}
               onArrived={() => setDestination(null)}
@@ -138,6 +140,7 @@ export function App() {
         )}
         {opened.includes("Model") && (
           <div hidden={tab !== "Model"}>
+            <FreeServiceNotice />
             <ModelScreen />
           </div>
         )}
