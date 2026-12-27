@@ -50,7 +50,10 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
 async function errorMessage(response: Response): Promise<string> {
   const data = await response.json().catch(() => null);
-  return typeof data?.detail === "string" ? data.detail : "Something went wrong. Try again.";
+  if (typeof data?.detail === "string") return data.detail;
+  // A refused value comes as a list, one entry for each problem.
+  const first = Array.isArray(data?.detail) ? data.detail[0]?.msg : undefined;
+  return first ? first.replace(/^Value error, /, "") : "Something went wrong. Try again.";
 }
 
 export const me = () => request<Account>("GET", "/me");

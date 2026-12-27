@@ -5,6 +5,8 @@ export interface Document {
   filename: string;
   size_bytes: number;
   version: number;
+  /** Set while a new version waits for approval. */
+  replaces_id: string | null;
   status: "queued" | "running" | "done" | "failed";
   error: string | null;
   created_at: string;
@@ -13,10 +15,48 @@ export interface Document {
 
 export const listDocuments = () => request<Document[]>("GET", "/documents");
 
-export function uploadDocument(file: File) {
+/** With `replaces`, the file is a new version of that document. */
+export function uploadDocument(file: File, replaces?: string) {
   const form = new FormData();
   form.append("file", file);
-  return request<Document & { duplicate: boolean }>("POST", "/documents", form);
+  const path = replaces ? `/documents/${replaces}/versions` : "/documents";
+  return request<Document & { duplicate: boolean }>("POST", path, form);
 }
 
 export const deleteDocument = (id: string) => request<void>("DELETE", `/documents/${id}`);
+
+interface Extracted {
+  id: string;
+  page: number | null;
+  excluded: boolean;
+}
+export interface Chunk extends Extracted {
+  context: string;
+  content: string;
+}
+export interface Fact extends Extracted {
+  kind: string;
+  title: string;
+  organization: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean;
+  skills: string[];
+  summary: string | null;
+  source_text: string;
+}
+export interface Link extends Extracted {
+  url: string;
+  text: string;
+}
+export interface Detail extends Document {
+  chunks: Chunk[];
+  facts: Fact[];
+  links: Link[];
+}
+export type Kind = "chunks" | "facts" | "links";
+
+export const getDocument = (id: string) => request<Detail>("GET", `/documents/${id}`);
+export const approveDocument = (id: string) => request<Detail>("POST", `/documents/${id}/approve`);
+export const changeItem = <T>(id: string, kind: Kind, itemId: string, change: object) =>
+  request<T>("PATCH", `/documents/${id}/${kind}/${itemId}`, change);

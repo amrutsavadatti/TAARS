@@ -51,3 +51,11 @@ button.tab[aria-current] { background: #2563eb22; font-weight: 600; }
 }
 .confirm { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 button.danger { background: #dc2626; }
+.actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.replace { font-size: 0.85rem; }
+.replace input { max-width: 14rem; }
+.items { list-style: none; padding: 0; }
+.items li { padding: 0.75rem 0; border-bottom: 1px solid #8884; display: grid; gap: 0.4rem; }
+.items .excluded .view { opacity: 0.5; text-decoration: line-through; }
+.view { white-space: pre-wrap; overflow-wrap: anywhere; }
+.muted { opacity: 0.7; font-size: 0.85rem; }

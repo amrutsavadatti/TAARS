@@ -17,6 +17,7 @@ export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [signOutError, setSignOutError] = useState("");
   const [tab, setTab] = useState<Tab>("Profile");
+  const [opened, setOpened] = useState<Tab[]>(["Profile"]);
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -69,7 +70,10 @@ export function App() {
               key={name}
               className="tab"
               aria-current={tab === name ? "page" : undefined}
-              onClick={() => setTab(name)}
+              onClick={() => {
+                setTab(name);
+                setOpened((seen) => (seen.includes(name) ? seen : [...seen, name]));
+              }}
             >
               {name}
             </button>
@@ -80,11 +84,15 @@ export function App() {
       </header>
       <main>
         {signOutError && <p role="alert">{signOutError}</p>}
-        {/* Hidden, not removed, so unsaved answers survive a look at another tab. */}
+        {/* Hidden, not removed, so unsaved work survives a look at another tab. */}
         <div hidden={tab !== "Profile"}>
           <ProfileScreen />
         </div>
-        {tab === "Documents" && <DocumentsScreen />}
+        {opened.includes("Documents") && (
+          <div hidden={tab !== "Documents"}>
+            <DocumentsScreen />
+          </div>
+        )}
       </main>
     </>
   );

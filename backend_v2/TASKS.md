@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** A.9. Milestone 3 (evals) follows milestone A.
+**Next task:** A.10. Milestone 3 (evals) follows milestone A.
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -100,7 +100,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | [x] | **A.6 Shell and sign in** | React and Vite app, API client, sign in and out | A signed-out visitor sees only the sign-in screen |
 | [x] | **A.7 Profile screen** | Questionnaire form with share switches | Answers survive a reload |
 | [x] | **A.8 Documents screen** | PDF and Word upload, progress, list, delete | An upload shows its progress to "ready to review" |
-| [ ] | **A.9 Review screen** | View, edit, exclude and approve extracted content; replace a document with a new version | A correction shows up in chat after approval |
+| [x] | **A.9 Review screen** | View, edit, exclude and approve extracted content; replace a document with a new version | A correction shows up in chat after approval |
 | [ ] | **A.10 Answers screen** | Own answers and unanswered questions | Answering a gap makes the bot answer it |
 | [ ] | **A.11 Chat preview** | The real widget on every screen, signed in by the login cookie | It answers like the public widget, without using the visitor limit or logging gaps |
 | [ ] | **A.12 Widget screen and check** | New chat key, embed code, full run from sign-in to chat | A made-up owner gets a working widget from the app |

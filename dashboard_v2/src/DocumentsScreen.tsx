@@ -1,5 +1,6 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { deleteDocument, type Document, listDocuments, uploadDocument } from "./documentsApi";
+import { ReviewScreen } from "./ReviewScreen";
 
 // The API also takes Markdown and text. The app offers those later (PRD section 14).
 const ACCEPTED = [".pdf", ".docx"];
@@ -20,6 +21,7 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState("");
+  const [reviewing, setReviewing] = useState("");
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -45,7 +47,7 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
     return () => clearTimeout(timer);
   }, [documents, listError, pollMs, refresh]);
 
-  async function upload(event: ChangeEvent<HTMLInputElement>) {
+  async function upload(event: ChangeEvent<HTMLInputElement>, replaces?: string) {
     const input = event.target;
     const file = input.files?.[0];
     input.value = ""; // so that choosing the same file again is noticed
@@ -58,7 +60,7 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
     }
     setUploading(file.name);
     try {
-      const result = await uploadDocument(file);
+      const result = await uploadDocument(file, replaces);
       if (result.duplicate) setNotice(`You already uploaded this file, as ${result.filename}.`);
     } catch (failure) {
       setError((failure as Error).message);
@@ -80,12 +82,32 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
     await refresh();
   }
 
+  if (reviewing) {
+    return (
+      <ReviewScreen
+        key={reviewing}
+        id={reviewing}
+        onBack={() => {
+          setReviewing("");
+          void refresh(); // approving changes the list
+        }}
+      />
+    );
+  }
+
+  const beingReplaced = new Set(documents?.map((d) => d.replaces_id));
+
   return (
     <>
       <h1>Your documents</h1>
       <label>
         Upload a PDF or Word file (up to 10 MB)
-        <input type="file" accept={ACCEPTED.join(",")} disabled={!!uploading} onChange={upload} />
+        <input
+          type="file"
+          accept={ACCEPTED.join(",")}
+          disabled={!!uploading}
+          onChange={(event) => void upload(event)}
+        />
       </label>
       {uploading && <p role="status">Uploading {uploading}…</p>}
       {notice && <p role="status">{notice}</p>}
@@ -105,23 +127,48 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
               <strong>{document.filename}</strong>
               {document.version > 1 && ` (version ${document.version})`}
               <div>{stage(document)}</div>
+              {document.replaces_id && (
+                <div>A new version. The old one stays live until you approve this.</div>
+              )}
             </div>
-            {confirming === document.id ? (
-              <div className="confirm">
-                <span>Delete it and everything taken from it?</span>
-                <button className="danger" onClick={() => void remove(document.id)}>
-                  Yes, delete
+            <div className="actions">
+              {document.status === "done" && (
+                <button
+                  aria-label={`Review ${document.filename}`}
+                  onClick={() => setReviewing(document.id)}
+                >
+                  {document.approved_at ? "View and edit" : "Review"}
                 </button>
-                <button onClick={() => setConfirming("")}>Keep</button>
-              </div>
-            ) : (
-              <button
-                aria-label={`Delete ${document.filename}`}
-                onClick={() => setConfirming(document.id)}
-              >
-                Delete
-              </button>
-            )}
+              )}
+              {document.approved_at && !beingReplaced.has(document.id) && (
+                <label className="replace">
+                  Upload a new version
+                  <input
+                    type="file"
+                    aria-label={`New version of ${document.filename}`}
+                    accept={ACCEPTED.join(",")}
+                    disabled={!!uploading}
+                    onChange={(event) => void upload(event, document.id)}
+                  />
+                </label>
+              )}
+              {confirming === document.id ? (
+                <div className="confirm">
+                  <span>Delete it and everything taken from it?</span>
+                  <button className="danger" onClick={() => void remove(document.id)}>
+                    Yes, delete
+                  </button>
+                  <button onClick={() => setConfirming("")}>Keep</button>
+                </div>
+              ) : (
+                <button
+                  aria-label={`Delete ${document.filename}`}
+                  onClick={() => setConfirming(document.id)}
+                >
+                  Delete
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ul>

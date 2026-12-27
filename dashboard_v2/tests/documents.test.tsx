@@ -10,6 +10,7 @@ const doc = (status: Document["status"], extra: Partial<Document> = {}): Documen
   filename: "made-up-resume.pdf",
   size_bytes: 10,
   version: 1,
+  replaces_id: null,
   status,
   error: null,
   created_at: "2026-01-01T00:00:00Z",
