@@ -20,6 +20,7 @@ class SimilarEntry(FactOut):
     document_id: uuid.UUID
     filename: str
     approved: bool
+    links: list[str]
 
 
 class SimilarGroup(BaseModel):
@@ -40,6 +41,7 @@ def _entry(found: FromDocument) -> SimilarEntry:
         document_id=found.fact.document_id,
         filename=found.filename,
         approved=found.approved,
+        links=list(found.links),
     )
 
 

@@ -1,6 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { deleteDocument, type Document, listDocuments, uploadDocument } from "./documentsApi";
 import { ReviewScreen } from "./ReviewScreen";
+import { SimilarEntries } from "./SimilarEntries";
 
 // The API also takes Markdown and text. The app offers those later (PRD section 14).
 const ACCEPTED = [".pdf", ".docx"];
@@ -120,6 +121,11 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
 
       {!documents && !listError && <p>Loading…</p>}
       {documents?.length === 0 && <p>Nothing uploaded yet.</p>}
+      {documents && documents.length > 1 && (
+        <SimilarEntries
+          refreshKey={documents.map((d) => `${d.id} ${d.status} ${d.approved_at}`).join()}
+        />
+      )}
       <ul className="documents">
         {documents?.map((document) => (
           <li key={document.id}>

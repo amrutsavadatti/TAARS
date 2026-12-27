@@ -56,6 +56,7 @@ function reviewServer(options: { refuse?: string; approved?: boolean } = {}) {
       }
       return reply({ ...(url.includes("/facts/") ? detail.facts[0] : detail.chunks[0]), ...body });
     }
+    if (url === "/api/v1/similar") return reply([]);
     if (url === "/api/v1/documents") return reply([detail]);
     return reply(detail);
   });

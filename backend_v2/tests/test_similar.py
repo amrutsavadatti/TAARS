@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app import main
 from app.similar import similar
 from tests.conftest import APP_URL, make_owner
-from tests.test_lookups import add, fact
+from tests.test_lookups import add, fact, link
 
 URL = "/api/v1/similar"
 
@@ -147,3 +147,14 @@ def test_one_owner_cannot_see_or_settle_another_owners_entries(client):
     assert groups(client, sam) == []
     assert client.post(f"{URL}/keep-both", json=ids, headers=key(sam)).status_code == 404
     assert len(groups(client, maya)) == 1
+
+
+def test_each_entry_shows_the_links_it_would_take_with_it(client):
+    owner = make_owner("Maya Example")
+    first = job("Web Developer", "Acme")
+    add(owner, first, link("https://example.com/work", "Work", fact_id=first.id))
+    add(owner, job("Web Developer", "Acme"))
+
+    (found,) = groups(client, owner)
+
+    assert [e["links"] for e in found["entries"]] == [["https://example.com/work"], []]

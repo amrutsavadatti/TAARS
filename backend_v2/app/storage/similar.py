@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.similar import KINDS, group, similar
 from app.storage.db import owner_session
 from app.storage.live import _in_an_excluded_chunk
-from app.storage.models import DistinctFacts, Document, Fact
+from app.storage.models import DistinctFacts, Document, Fact, Link
 
 
 class FromDocument(NamedTuple):
@@ -19,6 +19,7 @@ class FromDocument(NamedTuple):
     filename: str
     approved: bool
     replaces_id: uuid.UUID | None
+    links: tuple[str, ...] = ()  # these stop being used if the fact is left out
 
 
 def _replacement(a: FromDocument, b: FromDocument) -> bool:
@@ -53,6 +54,14 @@ async def similar_groups(
                 select(DistinctFacts).where(DistinctFacts.owner_id == owner_id)
             )
         }
+        links: dict[uuid.UUID, list[str]] = {}
+        for link in await session.scalars(
+            select(Link)
+            .where(Link.owner_id == owner_id, Link.fact_id.is_not(None), ~Link.excluded)
+            .order_by(Link.source_block, Link.url)
+        ):
+            links.setdefault(link.fact_id, []).append(link.url)
+    items = [item._replace(links=tuple(links.get(item.fact.id, ()))) for item in items]
 
     pairs = []
     for i, j in combinations(range(len(items)), 2):

@@ -62,3 +62,5 @@ button.danger { background: #dc2626; }
 /* Room for the chat button in the corner. */
 main { padding-bottom: 6rem; }
 .code { overflow-x: auto; padding: 1rem; border: 1px solid #8884; border-radius: 8px; }
+.similar .group { border: 1px solid #8884; border-radius: 8px; padding: 0 1rem 0.75rem; margin-bottom: 1rem; }
+.similar .view button { display: block; margin-top: 0.4rem; }

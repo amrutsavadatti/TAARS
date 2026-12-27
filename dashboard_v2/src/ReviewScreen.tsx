@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { approveDocument, changeItem, type Detail, getDocument, type Kind } from "./documentsApi";
 import { EditableItem, type FieldSpec } from "./EditableItem";
+import { FACT_FIELDS } from "./factFields";
+import { SimilarEntries } from "./SimilarEntries";
 
 const CHUNK_FIELDS: FieldSpec[] = [{ name: "content", label: "Text", type: "textarea" }];
-const FACT_FIELDS: FieldSpec[] = [
-  { name: "title", label: "Title" },
-  { name: "organization", label: "Organization", clearable: true },
-  { name: "start_date", label: "Start (YYYY-MM)", type: "date", clearable: true },
-  { name: "end_date", label: "End (YYYY-MM)", type: "date", clearable: true },
-  { name: "is_current", label: "Still ongoing", type: "checkbox" },
-  { name: "skills", label: "Skills, separated by commas", type: "list" },
-  { name: "summary", label: "Summary", type: "textarea", clearable: true },
-];
 const LINK_FIELDS: FieldSpec[] = [{ name: "url", label: "Web address" }];
 
 export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void }) {
@@ -84,6 +77,12 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
       <p className="muted">
         Text sections and facts are kept separately. If a mistake shows in both, correct both.
       </p>
+
+      <SimilarEntries
+        documentId={id}
+        refreshKey={JSON.stringify([detail.approved_at, detail.facts])}
+        onChanged={() => void load()}
+      />
 
       <h2>Text sections ({detail.chunks.length})</h2>
       <ul className="items">
