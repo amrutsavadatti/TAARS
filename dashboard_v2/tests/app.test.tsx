@@ -4,23 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import { request } from "../src/api";
+import { emptyProfile, type Reply, server } from "./server";
 
 const account = { name: "Maya Example", email: "maya@example.com" };
-type Reply = [status: number, body?: unknown];
-
-/** Answers each "METHOD path" in turn with the replies listed for it. */
-function server(replies: Record<string, Reply[]>) {
-  const fake = vi.fn(async (url: string, init: RequestInit) => {
-    const key = `${init.method} ${url}`;
-    const next = replies[key]?.shift();
-    if (!next) throw new Error(`No reply for ${key}`);
-    const [status, body] = next;
-    return new Response(body === undefined ? null : JSON.stringify(body), { status });
-  });
-  vi.stubGlobal("fetch", fake);
-  return fake;
-}
-
 const signedOut: Reply = [401, { detail: "Sign in first." }];
 
 async function typeAndSubmit(password: string) {
@@ -42,7 +28,7 @@ test("a signed-out visitor sees only the sign-in screen", async () => {
 
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
-  expect(screen.queryByText(/Welcome/)).toBeNull();
+  expect(screen.queryByText("Your profile")).toBeNull();
 });
 
 test("signing in shows the dashboard and signing out hides it", async () => {
@@ -50,16 +36,18 @@ test("signing in shows the dashboard and signing out hides it", async () => {
     "GET /api/v1/me": [signedOut],
     "POST /api/v1/login": [[200, account]],
     "POST /api/v1/logout": [[204]],
+    ...emptyProfile(),
   });
   render(<App />);
 
   await typeAndSubmit("made-up-password-1");
-  expect(await screen.findByRole("heading", { name: "Welcome, Maya Example" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Your profile" })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
-  const [, login, logout] = fake.mock.calls;
-  for (const [, init] of [login, logout]) {
+  const changes = fake.mock.calls.filter(([, init]) => init.method === "POST");
+  expect(changes).toHaveLength(2);
+  for (const [, init] of changes) {
     expect(init.headers).toMatchObject({ "X-Requested-With": "taars-dashboard" });
   }
 });
@@ -81,6 +69,7 @@ test("a login that ends on any request returns to the sign-in screen", async () 
   server({
     "GET /api/v1/me": [[200, account]],
     "GET /api/v1/documents": [signedOut],
+    ...emptyProfile(),
   });
   render(<App />);
   await screen.findByRole("button", { name: "Sign out" });
@@ -91,7 +80,11 @@ test("a login that ends on any request returns to the sign-in screen", async () 
 });
 
 test("a failed sign-out says the visitor is still signed in", async () => {
-  server({ "GET /api/v1/me": [[200, account]], "POST /api/v1/logout": [[500]] });
+  server({
+    "GET /api/v1/me": [[200, account]],
+    "POST /api/v1/logout": [[500]],
+    ...emptyProfile(),
+  });
   render(<App />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));

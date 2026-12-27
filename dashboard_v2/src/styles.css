@@ -17,6 +17,7 @@ header span { margin-left: auto; }
 .status { text-align: center; margin-top: 20vh; }
 form { display: grid; gap: 1rem; }
 label { display: grid; gap: 0.25rem; }
+textarea { font: inherit; padding: 0.5rem; border: 1px solid #8888; border-radius: 6px; }
 input { font: inherit; padding: 0.5rem; border: 1px solid #8888; border-radius: 6px; }
 button {
   font: inherit;
@@ -29,3 +30,10 @@ button {
 }
 button:disabled { opacity: 0.6; cursor: default; }
 [role="alert"] { color: #dc2626; margin: 0; }
+fieldset { border: 1px solid #8884; border-radius: 8px; display: grid; gap: 1rem; }
+.groups { border: 0; padding: 0; margin: 0; }
+legend { font-weight: 600; padding: 0 0.4rem; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; align-items: center; }
+.field > label:first-child { grid-column: 1 / -1; }
+.check { display: flex; gap: 0.4rem; align-items: center; }
+.save { display: flex; gap: 1rem; align-items: center; position: sticky; bottom: 0; padding: 0.75rem 0; background: Canvas; }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Account, ApiError, logout, me, whenSignedOut } from "./api";
+import { ProfileScreen } from "./ProfileScreen";
 import { SignIn } from "./SignIn";
 
 type State =
@@ -62,8 +63,7 @@ export function App() {
       </header>
       <main>
         {signOutError && <p role="alert">{signOutError}</p>}
-        <h1>Welcome, {state.account.name}</h1>
-        <p>Signed in as {state.account.email}.</p>
+        <ProfileScreen />
       </main>
     </>
   );
