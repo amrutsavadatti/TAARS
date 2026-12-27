@@ -764,3 +764,9 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+.message-bubble a {
+  color: #2563eb;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}

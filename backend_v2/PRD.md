@@ -322,6 +322,8 @@ This means the bot **can't invent a URL**. Links in the prose are limited to app
 
 ---
 
+Cited links are also written under the answer, by code and from stored addresses only, because not every visitor opens the sources. At most six are listed.
+
 ## 8. API and widget
 
 ### Endpoints
@@ -570,3 +572,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Added the owner app: dashboard, simple login, questionnaire and owner's answers (C27 to C29, section 14). Login and the gap report move forward |
 | 2026-12-26 | The owner app includes a preview of the real chat widget (section 14) |
 | 2026-12-26 | Filling in a profile field shares it by default in the app (section 14) |
+| 2026-12-26 | Cited links are written under the answer as well as in the sources (section 7) |

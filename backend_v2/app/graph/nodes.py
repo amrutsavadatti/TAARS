@@ -87,7 +87,18 @@ async def compose(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     ):
         runtime.stream_writer(piece)
         pieces.append(piece)
-    return {"answer": "".join(pieces)}
+    answer = "".join(pieces)
+
+    # Listed in the answer too, since not every visitor opens the sources.
+    try:
+        sources = await cited_sources({**state, "answer": answer}, runtime.context)
+    except Exception:
+        logger.exception("Couldn't list the links for owner %s", runtime.context.owner_id)
+        sources = []
+    if block := links_block(sources, answer):
+        runtime.stream_writer(block)
+        answer += block
+    return {"answer": answer}
 
 
 def overall_status(parts: list[QuestionPart], results: list[PartResult]) -> Status:
@@ -117,6 +128,25 @@ async def cited_sources(state: ChatState, context: ChatContext) -> list[Source]:
         for label, item in cited.items()
         for kind, title, url in found.get(item.id, [])
     ]
+
+
+# A passage can hold many links, and the answer shouldn't turn into a directory.
+MAX_LINKS = 6
+
+
+def links_block(sources: list[Source], answer: str) -> str:
+    """The cited links, written out. Only stored addresses, never the model's."""
+    shown = {word.rstrip("/.,") for word in answer.split()}  # already written out
+    lines = {}
+    for source in sources:
+        if not source.url or source.url.rstrip("/") in shown:
+            continue
+        # A passage's or answer's title says nothing about where its link goes.
+        named = source.type in ("fact", "link", "profile")
+        lines.setdefault(source.url, f"{source.title}: {source.url}" if named else source.url)
+    if not lines:
+        return ""
+    return "\n\nLinks:\n" + "\n".join(list(lines.values())[:MAX_LINKS])
 
 
 async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:

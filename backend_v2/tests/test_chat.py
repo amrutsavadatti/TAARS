@@ -1,6 +1,7 @@
 """The chat endpoint. The models are fakes and all the data is made up."""
 
 import json
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 from app import main
 from app.api.chat import ERROR_MESSAGE, MAX_QUESTION_LENGTH
 from app.graph import nodes
-from app.graph.state import Evidence, Finding, QuestionPart
+from app.graph.state import Evidence, Finding, QuestionPart, Source
 from tests.conftest import APP_URL, make_owner
 from tests.fakes import FakeLLM
 from tests.test_jobs import admin
@@ -186,3 +187,19 @@ def test_a_browser_on_another_site_can_chat_but_not_change_anything(client, owne
 
     assert response.headers["access-control-allow-origin"] == "*"
     assert preflight.status_code == 400
+
+
+def test_cited_links_are_written_in_the_answer_too(client, owner, evidence):
+    _, answer = read(ask(client, owner))
+
+    assert answer.endswith(
+        "\n\nLinks:\nParcel Tracker: https://example.com/code"
+        "\nParcel Tracker: https://example.com/demo"
+    )
+
+
+def test_a_link_already_in_the_answer_is_not_listed_twice():
+    link = Source("S1", uuid.uuid4(), "profile", "Profile: GitHub", "https://example.com/me")
+
+    assert nodes.links_block([link], "GitHub: https://example.com/me [S1]") == ""
+    assert "https://example.com/me" in nodes.links_block([link], "See their code [S1].")

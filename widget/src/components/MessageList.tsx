@@ -21,6 +21,26 @@ interface Props {
   onOpenSource: (source: AnswerSource) => void;
 }
 
+const ADDRESS = /(https?:\/\/[^\s<>"']+)/;
+
+/** The text with its web addresses made clickable. */
+function withLinks(text: string) {
+  // Splitting on a captured group leaves the addresses at the odd positions.
+  return text.split(ADDRESS).map((part, index) => {
+    const address = index % 2 ? part.replace(/[.,;:!?)\]]+$/, "") : "";
+    const url = address && webUrl(address);
+    if (!url) return part;
+    return (
+      <React.Fragment key={index}>
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          {address}
+        </a>
+        {part.slice(address.length)}
+      </React.Fragment>
+    );
+  });
+}
+
 /** A source's title: opens its section, or its address if it is only a link. */
 function SourceTitle({
   evidence,
@@ -82,7 +102,8 @@ export function MessageList({ messages, greeting, onOpenSource }: Props) {
       {messages.map((msg) => (
         <div key={msg.id} className={`message-row ${msg.role}`}>
           <div className="message-bubble">
-            {msg.content}
+            {/* Only backend_v2 sends sources, and it lets through only approved links. */}
+            {msg.role === "assistant" && msg.sources ? withLinks(msg.content) : msg.content}
             {/* Blinking cursor while streaming */}
             {msg.streaming && <span style={{ opacity: 0.6 }}>▌</span>}
             {msg.role === "assistant" && !msg.streaming && msg.status && (

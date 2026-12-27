@@ -133,7 +133,10 @@ def test_cited_sources_carry_stored_titles_and_links(owner, monkeypatch):
     )
 
     assert output["answer"] == streamed
-    assert streamed == "Built a tracker [S1] with a queue [S2], shown here [S3] at now."
+    assert streamed == (
+        "Built a tracker [S1] with a queue [S2], shown here [S3] at now."
+        f"\n\nLinks:\nParcel Tracker: {STORED}\nLive demo: https://example.com/demo"
+    )
     assert [(s.label, s.title, s.url) for s in output["sources"]] == [
         ("S1", "Parcel Tracker", STORED),
         ("S2", "Projects: M > Parcel Tracker", None),
