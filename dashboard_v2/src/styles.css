@@ -140,3 +140,36 @@
   .tasks li { @apply mb-2 flex items-center justify-between gap-4 rounded-lg border border-line px-4 py-3; }
   .tasks button { @apply shrink-0; }
 }
+
+@layer components {
+  .analytics h3 { @apply mb-2 text-sm font-semibold; }
+  .tiles { @apply grid grid-cols-3 gap-3; }
+  .tiles div { @apply flex flex-col rounded-lg border border-line px-4 py-3; }
+  .tiles span,
+  .tiles small { @apply text-xs text-soft; }
+  .tiles strong { @apply text-2xl font-semibold; }
+
+  .daily { @apply mt-6; }
+  .daily figcaption { @apply mb-2 font-semibold; }
+  .daily .columns { @apply flex h-28 gap-0.5 border-b border-line; }
+  /* The whole height of a day is its hover target. */
+  .daily .slot { @apply relative flex flex-1 items-end justify-center hover:bg-hover; }
+  .daily .column { @apply w-full max-w-6 rounded-t bg-accent; }
+  .daily .slot::after {
+    content: attr(data-tip);
+    @apply pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 rounded-md border border-line bg-page px-2 py-0.5 text-xs whitespace-nowrap shadow-sm;
+  }
+  .daily .slot:hover::after { @apply block; }
+  /* Keeps the tip on the page at either end. */
+  .daily .slot:nth-child(-n + 4)::after { @apply left-0 translate-x-0; }
+  .daily .slot:nth-last-child(-n + 4)::after { @apply right-0 left-auto translate-x-0; }
+  .daily .axis { @apply mt-1 flex justify-between; }
+  .daily summary { @apply cursor-pointer; }
+  .daily table { @apply mt-2 text-xs tabular-nums; }
+  .daily th,
+  .daily td { @apply border-b border-line py-1 pr-6 text-left; }
+
+  .lists { @apply mt-8 grid gap-8 md:grid-cols-2; }
+  .ranked li { @apply flex items-baseline justify-between gap-3 border-b border-line py-2; }
+  .ranked span:first-child { @apply min-w-0 break-words; }
+}

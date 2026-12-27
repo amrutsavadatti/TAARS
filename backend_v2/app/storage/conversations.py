@@ -28,6 +28,7 @@ class Turn:
     status: Status
     evidence: tuple[uuid.UUID, ...]
     cited: tuple[uuid.UUID, ...] = ()
+    preview: bool = False
 
 
 def _check(session_id: str) -> None:
@@ -64,6 +65,7 @@ async def save_turn(
                 status=turn.status,
                 evidence=list(turn.evidence),
                 cited=list(turn.cited),
+                preview=turn.preview,
             )
         )
 

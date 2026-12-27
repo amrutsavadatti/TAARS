@@ -163,7 +163,10 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     # The visitor already has the answer, so failing to record it is only logged.
     try:
         cited = tuple(dict.fromkeys(source.id for source in sources))
-        turn = Turn(state["question"], state["answer"], status, tuple(evidence), cited)
+        turn = Turn(
+            state["question"], state["answer"], status, tuple(evidence), cited,
+            preview=runtime.context.preview,
+        )
         await save_turn(sessions, owner_id, state["session_id"], turn)
         gaps = [state["parts"][r.index].text for r in results if r.finding.verdict == "none"]
         if runtime.context.preview:  # these aren't a visitor's questions

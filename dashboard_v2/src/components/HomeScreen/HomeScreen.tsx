@@ -3,6 +3,7 @@ import { listGaps } from "../../api/answers";
 import { type Document, listDocuments } from "../../api/documents";
 import { loadProfile } from "../../api/profile";
 import { getLeftOvers, getSimilar } from "../../api/similar";
+import { Analytics } from "../Analytics/Analytics";
 
 /** Somewhere Home can send the owner. */
 export type Destination =
@@ -104,6 +105,7 @@ export function HomeScreen(props: {
           </li>
         ))}
       </ul>
+      <Analytics active={active} />
     </>
   );
 }

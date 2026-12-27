@@ -528,6 +528,17 @@ The real widget, built from the same code as on a website, sits in the corner of
 - It answers as it would for a visitor: approved documents and shared profile fields only.
 - Its questions don't count against the visitor limit and aren't added to unanswered questions. They still cost model calls.
 
+### Visitor analytics
+Home shows the last 30 days: chats, questions, how many were answered, questions per day, the jobs and projects that answers cited most, and the most common questions.
+
+- The owner's preview questions are marked and never counted. Questions saved before the mark existed aren't counted either.
+- A chat is one browser session, not one person. Visitors aren't tracked.
+- The language model groups questions that mean the same. Each group is labelled with a question a visitor really asked, so nothing the model writes is shown.
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `GET /api/v1/analytics` | Owner | The numbers above, by the owner's time zone |
+
 ### Similar entries
 Two documents often describe the same job or degree, sometimes with different dates or names. The owner sees such entries together, with the file each came from and what differs, and decides.
 
@@ -597,3 +608,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-27 | Forms are split into steps, tabs and one-at-a-time views (C31) |
 | 2026-12-27 | The dashboard opens on a Home page listing what needs the owner's attention (section 14) |
 | 2026-12-27 | Similar entries can be combined into one, and taken apart again (section 14) |
+| 2026-12-27 | Visitor analytics on the Home page (section 14) |

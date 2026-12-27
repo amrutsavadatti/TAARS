@@ -349,6 +349,10 @@ class Message(Base):
     evidence: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
     # The ones the answer cited. A visitor may open these.
     cited: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid), server_default=text("'{}'"))
+    # The owner trying the chat. Unknown (null) on turns saved before this was kept.
+    preview: Mapped[bool | None] = mapped_column(server_default=text("false"))
+    # The visitor question this one means the same as, once grouped.
+    topic: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

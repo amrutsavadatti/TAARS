@@ -1,5 +1,6 @@
 // A stand-in for fetch, shared by the tests.
 import { vi } from "vitest";
+import { analyticsPath } from "../components/Analytics/analyticsApi";
 
 export type Reply = [status: number, body?: unknown];
 
@@ -19,6 +20,7 @@ export function server(replies: Record<string, Reply[]>) {
 /** An owner with nothing yet: what Home asks for, and then the profile. */
 export const emptyDashboard = (): Record<string, Reply[]> => ({
   "GET /api/v1/documents": [[200, []]],
+  [`GET /api/v1${analyticsPath()}`]: [[200, { questions: 0 }], [200, { questions: 0 }]],
   "GET /api/v1/similar": [[200, []]],
   "GET /api/v1/similar/sections": [[200, []]],
   "GET /api/v1/gaps": [[200, []]],

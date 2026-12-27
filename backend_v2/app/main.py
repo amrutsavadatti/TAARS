@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import rate_limit, tracing
 from app.login_throttle import LoginThrottle
-from app.api import answers, chat, chat_key, documents, gaps, login, profile, review
+from app.api import analytics, answers, chat, chat_key, documents, gaps, login, profile, review
 from app.api import settings as settings_api
 from app.api import similar
 from app.config import Settings
@@ -77,6 +77,7 @@ app.include_router(answers.router)
 app.include_router(gaps.router)
 app.include_router(chat_key.router)
 app.include_router(similar.router)
+app.include_router(analytics.router)
 app.include_router(documents.router)
 app.include_router(review.router)
 app.include_router(settings_api.router)

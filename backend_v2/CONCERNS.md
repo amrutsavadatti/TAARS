@@ -46,6 +46,8 @@ When one is resolved, delete its row. Git keeps the history.
 | 93 | Medium | An owner's answer is not checked for protected or salary details, so one could surface under an ordinary question. | Warn the owner when saving | 5.1 |
 | 94 | High | The login lockout is switched off in the local `.env` (`LOGIN_THROTTLE=false`). That line must not reach a deployed server. | Leave it unset when deploying, and check | 6.6 |
 | 95 | Medium | Only the section a left-out fact came from is shown. The same wrong wording elsewhere, such as in a summary or a heading above the section, is not found. | Search the other sections for the differing values; let headings be edited | 6 |
+| 96 | Medium | A follow-up such as "tell me more" is counted and grouped as typed, without the question before it. | Group by the question as rewritten by the analyze step | 6 |
+| 97 | Medium | The owner is shown visitors' questions, which may hold names or contact details, with no notice to visitors or retention limit yet (O5). | Decide retention and notice | 6 |
 
 ## Milestone check (2.11)
 | # | Priority | Concern | Possible fix | When |
