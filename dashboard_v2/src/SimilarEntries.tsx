@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { changeItem } from "./documentsApi";
 import { EditableItem } from "./EditableItem";
 import { FACT_FIELDS } from "./fields";
-import { LeftOvers } from "./LeftOvers";
+import { LeftOverText } from "./LeftOvers";
 import {
   getLeftOvers,
   getSimilar,
@@ -25,8 +25,12 @@ export function SimilarEntries(props: {
   refreshKey: string;
   documentId?: string;
   onChanged?: () => void;
+  /** Told when this takes over the screen, so the rest can step aside. */
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const { refreshKey, documentId, onChanged } = props;
+  const { refreshKey, documentId, onChanged, onOpenChange } = props;
+  const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(0);
   const [groups, setGroups] = useState<SimilarGroup[]>([]);
   const [leftOvers, setLeftOvers] = useState<LeftOver[]>([]);
   const [leftOut, setLeftOut] = useState<SimilarEntry[]>([]);
@@ -111,26 +115,57 @@ export function SimilarEntries(props: {
     : groups;
   if (!shown.length && !texts.length && !leftOut.length && !droppedSection && !error) return null;
 
+  function show(next: boolean) {
+    setOpen(next);
+    setIndex(0);
+    onOpenChange?.(next);
+  }
+
+  const total = shown.length + texts.length;
+  const at = Math.min(index, Math.max(total - 1, 0));
+  const group: SimilarGroup | undefined = shown[at];
+  const text = group ? undefined : texts[at - shown.length];
+
+  if (!open) {
+    const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : "");
+    const found = [
+      count(shown.length, "set of similar entries", "sets of similar entries"),
+      count(texts.length, "text section to check", "text sections to check"),
+    ].filter(Boolean);
+    return (
+      <div className="banner">
+        <span>{error || found.join(" and ") || "All settled."}</span>
+        <button className="primary" onClick={() => show(true)}>Settle them</button>
+      </div>
+    );
+  }
+
   return (
     <section className="similar">
-      {(shown.length > 0 || leftOut.length > 0) && <h2>Similar entries ({shown.length})</h2>}
-      {shown.length > 0 && (
-        <p>
-          These look like the same thing in different documents. Keep one, correct it, or keep
-          them all. What differs is <mark>marked</mark>.
-        </p>
-      )}
+      <div className="bar">
+        <button onClick={() => show(false)}>Done for now</button>
+        {total > 0 && <span className="muted">{at + 1} of {total}</span>}
+      </div>
       {error && <p role="alert">{error}</p>}
       {leftOut.length > 0 && (
         <p role="status">
           Left out {leftOut.map((e) => `"${e.title}" from ${e.filename}`).join(", ")}.{" "}
-          <button disabled={busy} onClick={() => void act(bringBack)}>Undo</button>{" "}
-          You can also switch an entry back on later, under View and edit.
+          <button disabled={busy} onClick={() => void act(bringBack)}>Undo</button>
         </p>
       )}
-      {shown.map((group) => (
-        <div className="group" key={group.entries.map((e) => e.id).join()}>
-          <ul className="items">
+      {droppedSection && (
+        <p role="status">
+          Left out a text section.{" "}
+          <button disabled={busy} onClick={() => void act(bringSectionBack)}>Put it back</button>
+        </p>
+      )}
+      {total === 0 && <p>All settled.</p>}
+
+      {group && (
+        <div key={group.entries.map((e) => e.id).join()}>
+          <h2>Are these the same thing?</h2>
+          <p>Keep one, correct it, or keep them all. What differs is <mark>marked</mark>.</p>
+          <ul className="items cards">
             {group.entries.map((entry) => {
               const part = (field: string, text: string) =>
                 group.differs.includes(field) ? <mark>{text}</mark> : text;
@@ -176,19 +211,23 @@ export function SimilarEntries(props: {
             Keep {group.entries.length === 2 ? "both" : "all"}, they're different
           </button>
         </div>
-      ))}
-      {droppedSection && (
-        <p role="status">
-          Left out a text section.{" "}
-          <button disabled={busy} onClick={() => void act(bringSectionBack)}>Put it back</button>
-        </p>
       )}
-      <LeftOvers
-        items={texts}
-        busy={busy}
-        onChange={changeSection}
-        onChecked={(item) => void act(() => markChecked(item.fact_id))}
-      />
+      {text && (
+        <LeftOverText
+          key={text.fact_id}
+          item={text}
+          busy={busy}
+          onChange={changeSection}
+          onChecked={(item) => void act(() => markChecked(item.fact_id))}
+        />
+      )}
+
+      {total > 1 && (
+        <div className="pager">
+          <button disabled={at === 0} onClick={() => setIndex(at - 1)}>Back</button>
+          <button disabled={at === total - 1} onClick={() => setIndex(at + 1)}>Skip</button>
+        </div>
+      )}
     </section>
   );
 }

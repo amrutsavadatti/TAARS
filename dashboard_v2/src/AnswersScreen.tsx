@@ -9,6 +9,7 @@ import {
   listAnswers,
   listGaps,
 } from "./answersApi";
+import { Pager, Tabs, usePager } from "./Steps";
 
 /** What the form is writing: a new answer, one for a gap, or a change. */
 interface Draft {
@@ -19,15 +20,24 @@ interface Draft {
 }
 
 const EMPTY: Draft = { question: "", answer: "" };
+type Tab = "gaps" | "saved";
 
 export function AnswersScreen({ active = true }: { active?: boolean }) {
   const [answers, setAnswers] = useState<Answer[] | null>(null);
   const [gaps, setGaps] = useState<Gap[]>([]);
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [chosen, setTab] = useState<Tab | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState("");
   const answerBox = useRef<HTMLTextAreaElement>(null);
+  const gapPages = usePager(gaps.length, 5);
+  const savedPages = usePager(answers?.length ?? 0, 5);
+  const writing = draft !== null;
+
+  useEffect(() => {
+    if (writing) answerBox.current?.focus();
+  }, [writing]);
 
   const load = useCallback(async () => {
     try {
@@ -63,60 +73,77 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const { question, answer, id, gapId } = draft;
+    const { question, answer, id, gapId } = draft!;
     if (!question.trim() || !answer.trim()) return setError("Write both a question and an answer.");
     const saved = await run(() =>
       id ? changeAnswer(id, { question, answer }) : addAnswer(question, answer, gapId),
     );
-    if (saved) setDraft(EMPTY);
+    if (!saved) return;
+    setDraft(null);
+    setTab(gapId ? "gaps" : "saved"); // on to the next one, or to see it listed
   }
 
   function write(next: Draft) {
     setDraft(next);
     setError("");
-    answerBox.current?.focus();
+  }
+
+  const tab = chosen ?? (gaps.length ? "gaps" : "saved");
+
+  if (draft) {
+    return (
+      <>
+        <h1>{draft.id ? "Edit your answer" : "Write an answer"}</h1>
+        <p>An answer is used as soon as you save it, so leave out anything you wouldn't tell a visitor.</p>
+        <form onSubmit={submit} noValidate>
+          <label>
+            Question
+            <input
+              maxLength={1000}
+              value={draft.question}
+              onChange={(e) => setDraft({ ...draft, question: e.target.value })}
+            />
+          </label>
+          <label>
+            Answer
+            <textarea
+              ref={answerBox}
+              rows={6}
+              maxLength={4000}
+              value={draft.answer}
+              onChange={(e) => setDraft({ ...draft, answer: e.target.value })}
+            />
+          </label>
+          <div className="actions">
+            <button type="button" onClick={() => (setDraft(null), setError(""))}>Cancel</button>
+            <button className="primary" disabled={busy}>{draft.id ? "Save change" : "Save answer"}</button>
+          </div>
+        </form>
+        {error && <p role="alert">{error}</p>}
+      </>
+    );
   }
 
   return (
     <>
       <h1>Your answers</h1>
-      <p>
-        Write what your documents don't say. An answer is used as soon as you save it, so leave out
-        anything you wouldn't tell a visitor.
-      </p>
-      <form onSubmit={submit} noValidate>
-        <label>
-          Question
-          <input
-            maxLength={1000}
-            value={draft.question}
-            onChange={(e) => setDraft({ ...draft, question: e.target.value })}
-          />
-        </label>
-        <label>
-          Answer
-          <textarea
-            ref={answerBox}
-            rows={4}
-            maxLength={4000}
-            value={draft.answer}
-            onChange={(e) => setDraft({ ...draft, answer: e.target.value })}
-          />
-        </label>
-        <div className="actions">
-          {(draft.id || draft.gapId) && (
-            <button type="button" onClick={() => write(EMPTY)}>Cancel</button>
-          )}
-          <button className="primary" disabled={busy}>{draft.id ? "Save change" : "Save answer"}</button>
-        </div>
-      </form>
+      <p>Write what your documents don't say.</p>
+      <button className="primary" onClick={() => write(EMPTY)}>New answer</button>
       {error && <p role="alert">{error}</p>}
-
-      <h2>Unanswered questions ({gaps.length})</h2>
+      <Tabs
+        label="Which answers"
+        current={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "gaps", name: `Unanswered questions (${gaps.length})` },
+          { id: "saved", name: `Saved answers (${answers?.length ?? 0})` },
+        ]}
+      />
+      <div hidden={tab !== "gaps"}>
       {gaps.length === 0 && <p className="muted">Nothing is waiting for an answer.</p>}
       <ul className="items">
-        {gaps.map((gap) => (
-          <li key={gap.id}>
+        {gaps.map((gap, index) => (
+          <li key={gap.id} hidden={gapPages.hidden(index)}>
             {/* Visitors wrote this. React shows it as plain text. */}
             <div className="view">{gap.question}</div>
             <div className="muted">Asked {gap.times_asked === 1 ? "once" : `${gap.times_asked} times`}</div>
@@ -138,12 +165,17 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
           </li>
         ))}
       </ul>
-
-      <h2>Saved answers ({answers?.length ?? 0})</h2>
+        <Pager pager={gapPages} />
+      </div>
+      <div hidden={tab !== "saved"}>
       {answers?.length === 0 && <p className="muted">You haven't written any yet.</p>}
       <ul className="items">
-        {answers?.map((entry) => (
-          <li key={entry.id} className={entry.active ? undefined : "excluded"}>
+        {answers?.map((entry, index) => (
+          <li
+            key={entry.id}
+            hidden={savedPages.hidden(index)}
+            className={entry.active ? undefined : "excluded"}
+          >
             <div className="view">
               <strong>{entry.question}</strong>
               <br />
@@ -172,7 +204,6 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
                     className="danger"
                     onClick={() => {
                       setConfirming("");
-                      if (draft.id === entry.id) setDraft(EMPTY);
                       void run(() => deleteAnswer(entry.id));
                     }}
                   >
@@ -189,6 +220,8 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
           </li>
         ))}
       </ul>
+        <Pager pager={savedPages} />
+      </div>
     </>
   );
 }

@@ -68,7 +68,8 @@ test("a saved answer can be edited, switched off and deleted", async () => {
   const user = userEvent.setup();
   render(<AnswersScreen />);
 
-  await user.click(await screen.findByRole("button", { name: "Edit: Favourite editor?" }));
+  await user.click(await screen.findByRole("button", { name: "Saved answers (1)" }));
+  await user.click(screen.getByRole("button", { name: "Edit: Favourite editor?" }));
   await user.clear(screen.getByLabelText("Answer"));
   await user.type(screen.getByLabelText("Answer"), "Emacs.");
   await user.click(screen.getByRole("button", { name: "Save change" }));
@@ -89,6 +90,7 @@ test("an empty answer isn't sent", async () => {
   render(<AnswersScreen />);
   await screen.findByText("Saved answers (1)");
 
+  await userEvent.click(screen.getByRole("button", { name: "New answer" }));
   await userEvent.click(screen.getByRole("button", { name: "Save answer" }));
 
   expect(screen.getByRole("alert")).toBeTruthy();

@@ -42,6 +42,7 @@ export function EditableItem(props: {
   item: { excluded: boolean };
   fields: FieldSpec[];
   children: ReactNode;
+  hidden?: boolean;
   onChange: (change: object) => Promise<void>;
 }) {
   const { name, item, fields, children, onChange } = props;
@@ -72,7 +73,7 @@ export function EditableItem(props: {
   }
 
   return (
-    <li className={item.excluded ? "excluded" : undefined}>
+    <li className={item.excluded ? "editable excluded" : "editable"} hidden={props.hidden}>
       {form ? (
         <form onSubmit={submit}>
           {fields.map((f) => {
@@ -91,7 +92,7 @@ export function EditableItem(props: {
                 {f.label}
                 <Input
                   value={String(form[f.name])}
-                  rows={f.type === "textarea" ? 6 : undefined}
+                  rows={f.type === "textarea" ? (f.name === "content" ? 10 : 3) : undefined}
                   onChange={(e: { target: { value: string } }) => set(e.target.value)}
                 />
               </label>

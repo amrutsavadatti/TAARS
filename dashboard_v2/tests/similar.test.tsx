@@ -40,6 +40,9 @@ const sent = (fake: ReturnType<typeof server>) =>
     .filter(([, init]) => init.method !== "GET")
     .map(([url, init]) => [url, JSON.parse(init.body as string)]);
 
+const settle = async () =>
+  userEvent.click(await screen.findByRole("button", { name: "Settle them" }));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -54,13 +57,14 @@ test("keeping one leaves the others out, and can be undone", async () => {
   });
   const user = userEvent.setup();
   render(<SimilarEntries refreshKey="" />);
+  await settle();
   expect(await screen.findByText("2024-07")).toHaveProperty("tagName", "MARK");
   expect(screen.getByText(/https:\/\/example.com\/w/)).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Keep only Web Developer from made-up-2.pdf" }));
   await user.click(await screen.findByRole("button", { name: "Undo" }));
 
-  expect(await screen.findByText("Similar entries (1)")).toBeTruthy();
+  expect(await screen.findByText("1 of 1")).toBeTruthy();
   expect(sent(fake).map(([url, body]) => [url.slice(-2), body.excluded])).toEqual([
     ["f1", true],
     ["f3", true],
@@ -79,6 +83,7 @@ test("one entry can be removed, or all kept as different things", async () => {
   });
   const user = userEvent.setup();
   render(<SimilarEntries refreshKey="" />);
+  await settle();
 
   await user.click(await screen.findByLabelText("Use Web Developer from made-up-3.pdf"));
   await user.click(await screen.findByRole("button", { name: /Keep both/ }));
@@ -131,6 +136,7 @@ test("the text around a left-out entry can be corrected and then passed", async 
   });
   const user = userEvent.setup();
   render(<SimilarEntries refreshKey="" />);
+  await settle();
   expect(await screen.findByText("At Acme until July 2024.")).toBeTruthy();
   expect(screen.getByText(/also leaves out: Barista/)).toBeTruthy();
   expect(screen.getByText(/You kept/).textContent).toContain("2024-05");

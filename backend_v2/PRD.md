@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C31 | No long forms: each screen shows one short section, step or item at a time | 14 |
 
 ### Proposed: please confirm or change
 | # | Recommendation | Alternative | Affects |
@@ -591,3 +592,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Cited links are written under the answer as well as in the sources (section 7) |
 | 2026-12-27 | Conflict detection moves forward as similar entries the owner decides on (section 14) |
 | 2026-12-27 | Dashboard restyle agreed (C30): look and sidebar, then Home and Documents, then Profile, Answers and Review |
+| 2026-12-27 | Forms are split into steps, tabs and one-at-a-time views (C31) |

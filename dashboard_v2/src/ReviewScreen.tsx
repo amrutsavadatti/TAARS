@@ -3,6 +3,7 @@ import { approveDocument, changeItem, type Detail, getDocument, type Kind } from
 import { EditableItem, type FieldSpec } from "./EditableItem";
 import { CHUNK_FIELDS, FACT_FIELDS } from "./fields";
 import { SimilarEntries } from "./SimilarEntries";
+import { Pager, Tabs, usePager } from "./Steps";
 
 const LINK_FIELDS: FieldSpec[] = [{ name: "url", label: "Web address" }];
 
@@ -10,6 +11,11 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [approving, setApproving] = useState(false);
+  const [tab, setTab] = useState<Kind>("facts");
+  const [settling, setSettling] = useState(false);
+  const factPages = usePager(detail?.facts.length ?? 0, 4);
+  const chunkPages = usePager(detail?.chunks.length ?? 0, 1);
+  const linkPages = usePager(detail?.links.length ?? 0, 6);
 
   const load = useCallback(async () => {
     setError("");
@@ -73,36 +79,32 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      <p className="muted">
-        Text sections and facts are kept separately. If a mistake shows in both, correct both.
-      </p>
-
       <SimilarEntries
         documentId={id}
         refreshKey={JSON.stringify([detail.approved_at, detail.facts, detail.chunks])}
         onChanged={() => void load()}
+        onOpenChange={setSettling}
       />
 
-      <h2>Text sections ({detail.chunks.length})</h2>
+      <div hidden={settling}>
+        <Tabs
+          label="What was found"
+          current={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "facts", name: `Facts (${detail.facts.length})` },
+            { id: "chunks", name: `Text sections (${detail.chunks.length})` },
+            { id: "links", name: `Links (${detail.links.length})` },
+          ]}
+        />
+        <p className="muted">
+          Text sections and facts are kept separately. If a mistake shows in both, correct both.
+        </p>
+        <div hidden={tab !== "facts"}>
       <ul className="items">
-        {detail.chunks.map((chunk, index) => (
+        {detail.facts.map((fact, index) => (
           <EditableItem
-            key={chunk.id}
-            name={`section ${index + 1}`}
-            item={chunk}
-            fields={CHUNK_FIELDS}
-            onChange={(values) => change("chunks", chunk.id, values)}
-          >
-            <div className="muted">{chunk.context}</div>
-            {chunk.content}
-          </EditableItem>
-        ))}
-      </ul>
-
-      <h2>Facts ({detail.facts.length})</h2>
-      <ul className="items">
-        {detail.facts.map((fact) => (
-          <EditableItem
+            hidden={factPages.hidden(index)}
             key={fact.id}
             name={fact.title}
             item={fact}
@@ -125,11 +127,31 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
           </EditableItem>
         ))}
       </ul>
-
-      <h2>Links ({detail.links.length})</h2>
+          <Pager pager={factPages} />
+        </div>
+        <div hidden={tab !== "chunks"}>
       <ul className="items">
-        {detail.links.map((link) => (
+        {detail.chunks.map((chunk, index) => (
           <EditableItem
+            hidden={chunkPages.hidden(index)}
+            key={chunk.id}
+            name={`section ${index + 1}`}
+            item={chunk}
+            fields={CHUNK_FIELDS}
+            onChange={(values) => change("chunks", chunk.id, values)}
+          >
+            <div className="muted">{chunk.context}</div>
+            {chunk.content}
+          </EditableItem>
+        ))}
+      </ul>
+          <Pager pager={chunkPages} />
+        </div>
+        <div hidden={tab !== "links"}>
+      <ul className="items">
+        {detail.links.map((link, index) => (
+          <EditableItem
+            hidden={linkPages.hidden(index)}
             key={link.id}
             name={`link ${link.url}`}
             item={link}
@@ -140,6 +162,9 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
           </EditableItem>
         ))}
       </ul>
+          <Pager pager={linkPages} />
+        </div>
+      </div>
     </>
   );
 }

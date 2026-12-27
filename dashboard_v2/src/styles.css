@@ -87,7 +87,6 @@
   .page h1 ~ p:not([class]):not([role]) { @apply text-soft; }
   .page h1 ~ form,
   .page h1 + p ~ label { @apply mt-6; }
-  .groups { @apply gap-10; }
   .field { @apply grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1; }
   .field > label:first-child { @apply col-span-full; }
   .check { @apply flex items-center gap-1.5 font-normal; }
@@ -105,8 +104,28 @@
   .view { @apply break-words whitespace-pre-wrap; }
   .code { @apply overflow-x-auto rounded-md border border-line bg-side p-4 text-xs; }
 
-  .similar .group { @apply mb-4 rounded-lg border border-line px-4 pb-3; }
-  .similar .view button { @apply mt-2 block; }
+  /* One short thing at a time. */
+  .tabs { @apply my-4 flex flex-wrap gap-1 border-b border-line pb-2; }
+  .tabs button { @apply border-0 text-soft; }
+  .tabs button[aria-current] { @apply bg-hover font-semibold text-ink; }
+  .pager { @apply mt-4 flex items-center gap-3 text-soft; }
+  .banner { @apply my-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-side px-4 py-3; }
+  .bar { @apply flex items-center justify-between; }
+
+  li.editable:not(:has(> form)) { @apply grid-cols-[1fr_auto] items-start gap-x-4; }
+  li.editable > [role="alert"] { @apply col-span-full; }
+  li.editable form { @apply grid-cols-2 gap-3; }
+  li.editable form label:has(textarea),
+  li.editable form .actions { @apply col-span-full; }
+
+  /* Entries to compare sit side by side, so this view is wider. */
+  .page:has(.similar) { @apply max-w-5xl; }
+  .similar .cards { @apply grid grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-3; }
+  .similar .cards li.editable { @apply flex flex-col justify-between rounded-lg border border-line p-4; }
+  .similar .view button { @apply mt-3 block; }
+  .similar .cards + button { @apply mt-3; }
+  .page h1 { @apply first:mt-0; }
+  .page button + h1 { @apply mt-4; }
   .similar .kept { @apply block; }
   .similar mark { @apply rounded-sm bg-amber-300/40 px-0.5 text-ink; }
 }

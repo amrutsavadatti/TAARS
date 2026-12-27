@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { type Field, loadProfile, type Profile, saveProfile } from "./profileApi";
+import { Tabs } from "./Steps";
 
 type Message = { kind: "saved" } | { kind: "error"; text: string } | null;
 
@@ -9,6 +10,7 @@ export function ProfileScreen() {
   const [changed, setChanged] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<Message>(null);
+  const [step, setStep] = useState(0);
 
   const load = useCallback(async () => {
     setLoadError("");
@@ -60,22 +62,34 @@ export function ProfileScreen() {
     edit({ ...profile!, fields });
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
+  const groups = [...new Set(profile.fields.map((f) => f.group))];
+  const group = groups[step];
+  const last = step === groups.length - 1;
+
+  function go(next: number) {
+    setStep(next);
     setMessage(null);
-    try {
-      setProfile(await saveProfile(profile!));
-      setChanged(false);
-      setMessage({ kind: "saved" });
-    } catch (error) {
-      setMessage({ kind: "error", text: (error as Error).message });
-    } finally {
-      setSaving(false);
-    }
   }
 
-  const groups = [...new Set(profile.fields.map((f) => f.group))];
+  /** Saves what has changed, then moves on. */
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setMessage(null);
+    if (changed) {
+      setSaving(true);
+      try {
+        setProfile(await saveProfile(profile!));
+        setChanged(false);
+      } catch (error) {
+        setMessage({ kind: "error", text: (error as Error).message });
+        return;
+      } finally {
+        setSaving(false);
+      }
+      setMessage({ kind: "saved" });
+    }
+    if (!last) setStep(step + 1);
+  }
 
   return (
     <>
@@ -84,39 +98,45 @@ export function ProfileScreen() {
         Visitors are only told what you switch on. A detail that is also in an approved document can
         still be quoted from there.
       </p>
+      <Tabs
+        label="Profile steps"
+        tabs={groups.map((name) => ({ id: name, name }))}
+        current={group}
+        onChange={(name) => go(groups.indexOf(name))}
+      />
       <form onSubmit={submit} noValidate>
-        <fieldset disabled={saving} className="groups">
-          {groups.map((group) => (
-            <fieldset key={group}>
-              <legend>{group}</legend>
-              {profile.fields.some((f) => f.group === group && f.logistics) && (
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={profile.answerLogistics}
-                    onChange={(e) => edit({ ...profile, answerLogistics: e.target.checked })}
-                  />
-                  Answer questions about salary, visa, notice period and relocation
-                </label>
-              )}
-              {profile.fields
-                .filter((f) => f.group === group)
-                .map((field) => (
-                  <FieldRow
-                    key={field.key}
-                    field={field}
-                    blocked={field.logistics && !profile.answerLogistics}
-                    onChange={(change) => editField(field.key, change)}
-                  />
-                ))}
-            </fieldset>
-          ))}
+        <fieldset disabled={saving}>
+          <legend className="sr-only">{group}</legend>
+          {profile.fields.some((f) => f.group === group && f.logistics) && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={profile.answerLogistics}
+                onChange={(e) => edit({ ...profile, answerLogistics: e.target.checked })}
+              />
+              Answer questions about salary, visa, notice period and relocation
+            </label>
+          )}
+          {profile.fields
+            .filter((f) => f.group === group)
+            .map((field) => (
+              <FieldRow
+                key={field.key}
+                field={field}
+                blocked={field.logistics && !profile.answerLogistics}
+                onChange={(change) => editField(field.key, change)}
+              />
+            ))}
         </fieldset>
         <div className="save">
-          <button className="primary" disabled={saving || !changed}>{saving ? "Saving…" : "Save"}</button>
+          {step > 0 && <button type="button" onClick={() => go(step - 1)}>Back</button>}
+          <button className="primary" disabled={saving || (last && !changed)}>
+            {saving ? "Saving…" : last ? "Save" : changed ? "Save and next" : "Next"}
+          </button>
+          <span className="muted">Step {step + 1} of {groups.length}</span>
           {message?.kind === "saved" && <span role="status">Saved.</span>}
           {message?.kind === "error" && <p role="alert">{message.text}</p>}
-          {changed && !message && <span>Unsaved changes</span>}
+          {changed && !message && <span className="muted">Unsaved changes</span>}
         </div>
       </form>
     </>
@@ -141,7 +161,7 @@ function FieldRow(props: {
     <div className="field">
       <label htmlFor={id}>{field.label}</label>
       {field.kind === "text" ? (
-        <textarea rows={3} {...input} />
+        <textarea rows={2} {...input} />
       ) : (
         <input inputMode={field.kind === "email" ? "email" : "text"} {...input} />
       )}

@@ -54,7 +54,9 @@ test("saved answers and switches are still there after a reload", async () => {
   render(<ProfileScreen />);
 
   await user.type(await screen.findByLabelText("Headline"), "Made-up engineer");
-  await user.type(screen.getByLabelText("Notice period"), "Two weeks");
+  expect(screen.queryByLabelText("Notice period")).toBeNull(); // one step at a time
+  await user.click(screen.getByRole("button", { name: "Save and next" }));
+  await user.type(await screen.findByLabelText("Notice period"), "Two weeks");
   await user.click(screen.getByLabelText("Share Notice period")); // kept private
   await user.click(screen.getByLabelText(/Answer questions about salary/));
   await user.click(screen.getByRole("button", { name: "Save" }));
@@ -66,6 +68,7 @@ test("saved answers and switches are still there after a reload", async () => {
   const headline = (await screen.findByLabelText("Headline")) as HTMLInputElement;
   expect(headline.value).toBe("Made-up engineer");
   expect((screen.getByLabelText("Share Headline") as HTMLInputElement).checked).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Logistics" }));
   expect((screen.getByLabelText("Share Notice period") as HTMLInputElement).checked).toBe(false);
   expect((screen.getByLabelText(/salary/) as HTMLInputElement).checked).toBe(true);
   expect(sent).toContainEqual({ answer_logistics: true });
@@ -76,7 +79,8 @@ test("a shared logistics field says when it still won't be told", async () => {
   const user = userEvent.setup();
   render(<ProfileScreen />);
 
-  await user.type(await screen.findByLabelText("Notice period"), "Two weeks");
+  await user.click(await screen.findByRole("button", { name: "Logistics" }));
+  await user.type(screen.getByLabelText("Notice period"), "Two weeks");
   expect(screen.getByText(/not told until/)).toBeTruthy();
   await user.click(screen.getByLabelText(/Answer questions about salary/));
 
@@ -89,7 +93,7 @@ test("a refused save shows why and keeps what was typed", async () => {
   render(<ProfileScreen />);
 
   await user.type(await screen.findByLabelText("Headline"), "Made-up engineer");
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Save and next" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain("single line");
   expect((screen.getByLabelText("Headline") as HTMLInputElement).value).toBe("Made-up engineer");
@@ -101,7 +105,7 @@ test("no form is offered if the saved answers couldn't be loaded", async () => {
   render(<ProfileScreen />);
 
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Save|Next/ })).toBeNull();
 });
 
 test("filling a field in shares it, until the owner switches it off", async () => {
@@ -118,8 +122,9 @@ test("filling a field in shares it, until the owner switches it off", async () =
   await user.click(screen.getByLabelText("Share Headline"));
   await user.type(box(), " engineer");
   expect(shared()).toBe(false);
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Save and next" }));
   await screen.findByRole("status");
+  await user.click(screen.getByRole("button", { name: "Back" }));
   await user.type(box(), "!");
   expect(shared()).toBe(false);
   await user.clear(box());

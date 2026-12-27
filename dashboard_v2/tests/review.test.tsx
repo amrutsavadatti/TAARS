@@ -98,6 +98,7 @@ test("an item can be left out", async () => {
   const sent = reviewServer();
   await openReview();
 
+  await userEvent.click(screen.getByRole("button", { name: "Text sections (1)" }));
   await userEvent.click(screen.getByLabelText("Use section 1"));
 
   expect((screen.getByLabelText("Use section 1") as HTMLInputElement).checked).toBe(false);
@@ -109,6 +110,7 @@ test("a refused correction says why and keeps the form open", async () => {
   const user = userEvent.setup();
   await openReview();
 
+  await user.click(screen.getByRole("button", { name: "Text sections (1)" }));
   await user.click(screen.getByRole("button", { name: "Edit section 1" }));
   await user.type(screen.getByLabelText("Text"), " More.");
   await user.click(screen.getByRole("button", { name: "Save correction" }));

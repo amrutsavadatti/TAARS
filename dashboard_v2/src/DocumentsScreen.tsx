@@ -23,6 +23,7 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState("");
   const [reviewing, setReviewing] = useState("");
+  const [settling, setSettling] = useState(false);
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -101,32 +102,35 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
   return (
     <>
       <h1>Your documents</h1>
-      <label>
-        Upload a PDF or Word file (up to 10 MB)
-        <input
-          type="file"
-          accept={ACCEPTED.join(",")}
-          disabled={!!uploading}
-          onChange={(event) => void upload(event)}
-        />
-      </label>
-      {uploading && <p role="status">Uploading {uploading}…</p>}
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
-      {listError && (
-        <p role="alert">
-          {listError} <button onClick={() => void refresh()}>Try again</button>
-        </p>
-      )}
-
-      {!documents && !listError && <p>Loading…</p>}
-      {documents?.length === 0 && <p>Nothing uploaded yet.</p>}
       {documents && documents.length > 0 && (
         <SimilarEntries
           refreshKey={documents.map((d) => `${d.id} ${d.status} ${d.approved_at}`).join()}
+          onOpenChange={setSettling}
         />
       )}
-      <ul className="documents">
+      <div hidden={settling}>
+        <label>
+          Upload a PDF or Word file (up to 10 MB)
+          <input
+            type="file"
+            accept={ACCEPTED.join(",")}
+            disabled={!!uploading}
+            onChange={(event) => void upload(event)}
+          />
+        </label>
+        {uploading && <p role="status">Uploading {uploading}…</p>}
+        {notice && <p role="status">{notice}</p>}
+        {error && <p role="alert">{error}</p>}
+        {listError && (
+          <p role="alert">
+            {listError} <button onClick={() => void refresh()}>Try again</button>
+          </p>
+        )}
+
+        {!documents && !listError && <p>Loading…</p>}
+        {documents?.length === 0 && <p>Nothing uploaded yet.</p>}
+      </div>
+      <ul className="documents" hidden={settling}>
         {documents?.map((document) => (
           <li key={document.id}>
             <div>
