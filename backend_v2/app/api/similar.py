@@ -158,7 +158,7 @@ async def combine_entries(request: Request, body: Combine, owner_id: OwnerId) ->
     if len(ids) < 2:
         raise HTTPException(422, "Name at least two different entries.")
     values = body.model_dump(exclude={"fact_ids"})
-    await without_private(request, values, "title", "organization", "summary")
+    await without_private(request, owner_id, values, "title", "organization", "summary")
     try:
         async with owner_session(request.app.state.sessions, owner_id) as session:
             kept = await combine(session, owner_id, ids, values)

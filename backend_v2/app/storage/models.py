@@ -368,6 +368,8 @@ class OwnerSetting(Base):
     booking_url: Mapped[str | None]
     widget_colors: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     avatar: Mapped[str | None]  # a PNG data URL
+    # Their own model: provider, model and encrypted key. None uses the server's.
+    llm: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class ContentGap(Base):

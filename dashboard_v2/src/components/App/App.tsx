@@ -4,6 +4,7 @@ import { type Account, ApiError, logout, me, whenSignedOut } from "../../api/cli
 import { DocumentsScreen } from "../DocumentsScreen/DocumentsScreen";
 import { type Destination, HomeScreen } from "../HomeScreen/HomeScreen";
 import { ChatPreview } from "../ChatPreview/ChatPreview";
+import { ModelScreen } from "../ModelScreen/ModelScreen";
 import { ProfileScreen } from "../ProfileScreen/ProfileScreen";
 import { SignIn } from "../SignIn/SignIn";
 import { WidgetScreen } from "../WidgetScreen/WidgetScreen";
@@ -14,9 +15,9 @@ type State =
   | { kind: "signedIn"; account: Account }
   | { kind: "error"; message: string };
 
-const TABS = ["Home", "Profile", "Documents", "Answers", "Widget"] as const;
+const TABS = ["Home", "Profile", "Documents", "Answers", "Widget", "Model"] as const;
 type Tab = (typeof TABS)[number];
-const ICONS: Record<Tab, string> = { Home: "🏠", Profile: "👤", Documents: "📄", Answers: "💬", Widget: "🧩" };
+const ICONS: Record<Tab, string> = { Home: "🏠", Profile: "👤", Documents: "📄", Answers: "💬", Widget: "🧩", Model: "🧠" };
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -133,6 +134,11 @@ export function App() {
               showGaps={destination?.to === "answers"}
               onArrived={() => setDestination(null)}
             />
+          </div>
+        )}
+        {opened.includes("Model") && (
+          <div hidden={tab !== "Model"}>
+            <ModelScreen />
           </div>
         )}
         {opened.includes("Widget") && (

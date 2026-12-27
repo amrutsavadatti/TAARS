@@ -31,7 +31,7 @@ def get(client, owner, **params):
 
 def test_it_counts_visitors_questions_and_not_the_owners_previews(client):
     owner = make_owner("Maya Example")
-    main.app.state.llm = grouping((1, 1), (2, 2))
+    main.app.state.models.default = grouping((1, 1), (2, 2))
     asked(owner, "Do they know Kafka?")
     asked(owner, "What did they study?", "UNANSWERABLE", session="s2")
     asked(owner, "Testing", preview=True)
@@ -46,7 +46,7 @@ def test_it_counts_visitors_questions_and_not_the_owners_previews(client):
 
 def test_rewordings_are_grouped_under_a_visitors_own_words_once(client):
     owner = make_owner("Maya Example")
-    main.app.state.llm = llm = grouping((1, 1), (2, 1), (3, 3))
+    main.app.state.models.default = llm = grouping((1, 1), (2, 1), (3, 3))
     for question in ("Do they know Kafka?", "Any Kafka experience?", "do they know kafka", "Java?"):
         asked(owner, question)
 
@@ -64,7 +64,7 @@ def test_rewordings_are_grouped_under_a_visitors_own_words_once(client):
 
 def test_a_model_that_fails_leaves_the_questions_ungrouped(client):
     owner = make_owner("Maya Example")
-    main.app.state.llm = FakeLLM("", json_reply="not json")
+    main.app.state.models.default = FakeLLM("", json_reply="not json")
     asked(owner, "Kafka?")
     asked(owner, "Java?")
 

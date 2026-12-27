@@ -173,13 +173,16 @@ async def approve_document(
         return await _detail(session, owner_id, document)
 
 
-async def without_private(request: Request, values: dict, *names: str) -> None:
+async def without_private(
+    request: Request, owner_id: uuid.UUID, values: dict, *names: str
+) -> None:
     """An edit goes through the same removal as an upload, before it is saved."""
     given = [name for name in names if values.get(name)]
     if not given:
         return
     try:
-        texts, _ = await scrub(request.app.state.llm, [values[name] for name in given])
+        llm = await request.app.state.models.for_owner(owner_id)
+        texts, _ = await scrub(llm, [values[name] for name in given])
     except Exception:
         logger.exception("Could not check edited text for private details")
         raise HTTPException(502, "The text couldn't be checked. Try again.") from None
@@ -206,7 +209,7 @@ async def change_chunk(
     owner_id: OwnerId,
 ) -> ChunkOut:
     values = change.model_dump(exclude_unset=True)
-    await without_private(request, values, "content")
+    await without_private(request, owner_id, values, "content")
     if "content" in values:
         async with owner_session(request.app.state.sessions, owner_id) as session:
             chunk = await _item(session, StoredChunk, owner_id, document_id, chunk_id)
@@ -235,7 +238,7 @@ async def change_fact(
     values = change.model_dump(exclude_unset=True)
     if "excluded" in values:
         values["text_checked"] = False  # leaving it out again asks again
-    await without_private(request, values, "title", "organization", "summary")
+    await without_private(request, owner_id, values, "title", "organization", "summary")
     item = await _change(request, Fact, owner_id, document_id, fact_id, values)
     return FactOut.model_validate(item)
 

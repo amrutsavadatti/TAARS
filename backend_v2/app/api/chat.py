@@ -134,7 +134,8 @@ async def stream(
     session_id = session_id or str(uuid.uuid4())
     state = request.app.state
     owner_id = caller.owner_id
-    context = ChatContext(owner_id, state.sessions, state.llm, state.embedder, caller.preview)
+    llm = await state.models.for_owner(owner_id)
+    context = ChatContext(owner_id, state.sessions, llm, state.embedder, caller.preview)
     # Behind a proxy this is the proxy, unless uvicorn is told to trust it.
     address = request.client.host if request.client else "unknown"
     # The owner's own tries don't use up what visitors may ask.

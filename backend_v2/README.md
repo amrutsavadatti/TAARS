@@ -89,6 +89,8 @@ Open http://localhost:5174 and sign in.
 3. **Review** each document and **approve** it. Nothing reaches visitors before this.
 4. Try the chat in the corner of the dashboard. Your own questions aren't counted.
 5. **Widget:** set the colours and booking link, and copy the embed code.
+6. **Model** (optional): use your own model and API key. The server needs `SECRETS_KEY` first:
+   `echo "SECRETS_KEY=$(openssl rand -base64 32)" >> .env` in `backend_v2`, then restart the API.
 
 The embed code points at your computer until TAARS is hosted.
 

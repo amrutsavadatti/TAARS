@@ -41,6 +41,7 @@
   form { @apply grid gap-4; }
   label { @apply grid gap-1 font-medium; }
   input:not([type="checkbox"]):not([type="file"]),
+  select,
   textarea {
     @apply w-full rounded-md border border-line bg-page px-2.5 py-1.5 font-normal outline-none
       focus:border-accent focus:ring-2 focus:ring-accent/25;

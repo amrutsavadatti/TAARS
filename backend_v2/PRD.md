@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C43 | An owner can choose their own language model from a fixed list of providers, with their own key, which is stored encrypted. It is tested for tool calls and structured replies before it is saved. Embeddings stay the server's. An owner who picks a free provider accepts its data terms, which relaxes C19 for them. | 5, 9, 14 |
 | C42 | Uploads are processed only when the owner presses **Process uploads**. The API doesn't poll the queue, so an idle server and database do no work. | 3, 4, 12 |
 | C41 | The owner can set the chat header's picture. The dashboard shrinks it to a 128 px PNG, which is the only thing the server accepts, and it is stored in the database. | 8, 14 |
 | C40 | A returning visitor sees the last 7 days of their chat, found by a random session ID kept in their browser, not by IP address. **Clear chat** starts another. | 8, 9 |
@@ -554,6 +555,7 @@ Home shows the last 30 days: chats, questions, how many were answered, questions
 | `GET /api/v1/chat/history` | Chat key | This session's last 7 days |
 | `GET`/`PUT /api/v1/avatar` | Owner | The chat picture |
 | `POST /api/v1/documents/process` | Owner | Process the waiting uploads |
+| `GET`/`PUT /api/v1/model` | Owner | Their own language model |
 | `GET /api/v1/analytics` | Owner | The numbers above, by the owner's time zone |
 
 ### Similar entries
@@ -638,3 +640,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Visitors get their chat back (C40) |
 | 2026-12-26 | Custom chat picture (C41) |
 | 2026-12-27 | Uploads are processed on request, not by polling (C42) |
+| 2026-12-27 | Owners can choose their own language model (C43) |

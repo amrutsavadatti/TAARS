@@ -49,7 +49,7 @@ class OpenAICompatibleLLM:
 
     def _require_chat(self) -> ChatOpenAI:
         if self.chat is None:
-            raise RuntimeError("Set the model's API key in backend_v2/.env to call it.")
+            raise RuntimeError("There is no usable API key for this model.")
         return self.chat
 
     async def stream(self, system: str, user: str) -> AsyncIterator[str]:

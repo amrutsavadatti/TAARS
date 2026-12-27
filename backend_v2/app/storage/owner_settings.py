@@ -77,3 +77,18 @@ async def save_avatar(
     sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, image: str | None
 ) -> None:
     await _save(sessions, owner_id, {"avatar": image})
+
+
+# Also kept out of OwnerSettings, so that the key is never traced.
+async def load_llm_choice(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID
+) -> dict | None:
+    async with owner_session(sessions, owner_id) as session:
+        row = await session.get(OwnerSetting, owner_id)
+        return row.llm if row else None
+
+
+async def save_llm_choice(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, choice: dict | None
+) -> None:
+    await _save(sessions, owner_id, {"llm": choice})

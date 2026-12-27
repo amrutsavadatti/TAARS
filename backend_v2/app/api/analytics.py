@@ -55,7 +55,8 @@ async def _grouped(request: Request, owner_id, asked: list[Question]) -> list[st
     if new:
         known = list(dict.fromkeys(q.topic for q in asked if q.topic))[-MAX_KNOWN:]
         try:
-            topics = await group_questions([q.text for q in new], known, request.app.state.llm)
+            llm = await request.app.state.models.for_owner(owner_id)
+            topics = await group_questions([q.text for q in new], known, llm)
             await save_topics(
                 request.app.state.sessions, owner_id, {q.id: topics[q.text] for q in new}
             )

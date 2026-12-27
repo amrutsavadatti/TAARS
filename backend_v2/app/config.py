@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = "gpt-6-luna"
     llm_api_key: SecretStr | None = None
+    # Encrypts the API keys owners save for their own model. A long random value.
+    # Without it they can't save one. Changing it means they enter their keys again.
+    secrets_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     nvidia_api_key: SecretStr | None = None
     # Reasoning is slow and not needed here, and gpt-6-luna allows tools only
