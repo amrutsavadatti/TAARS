@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { changeItem } from "./documentsApi";
 import { EditableItem } from "./EditableItem";
-import { FACT_FIELDS } from "./factFields";
-import { getSimilar, keepAll, type SimilarEntry, type SimilarGroup } from "./similarApi";
+import { FACT_FIELDS } from "./fields";
+import { LeftOvers } from "./LeftOvers";
+import {
+  getLeftOvers,
+  getSimilar,
+  keepAll,
+  type LeftOver,
+  markChecked,
+  type SimilarEntry,
+  type SimilarGroup,
+} from "./similarApi";
 
 const use = (entry: SimilarEntry, change: object) =>
   changeItem(entry.document_id, "facts", entry.id, change);
@@ -19,7 +28,9 @@ export function SimilarEntries(props: {
 }) {
   const { refreshKey, documentId, onChanged } = props;
   const [groups, setGroups] = useState<SimilarGroup[]>([]);
+  const [leftOvers, setLeftOvers] = useState<LeftOver[]>([]);
   const [leftOut, setLeftOut] = useState<SimilarEntry[]>([]);
+  const [droppedSection, setDroppedSection] = useState<{ documentId: string; id: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
@@ -27,9 +38,10 @@ export function SimilarEntries(props: {
   const load = useCallback(async () => {
     const mine = ++latest.current;
     try {
-      const found = await getSimilar();
+      const [found, texts] = await Promise.all([getSimilar(), getLeftOvers()]);
       if (mine !== latest.current) return;
       setGroups(found);
+      setLeftOvers(texts);
       setError("");
     } catch (failure) {
       if (mine === latest.current) setError(`Couldn't look for similar entries. ${(failure as Error).message}`);
@@ -77,14 +89,31 @@ export function SimilarEntries(props: {
     await changed();
   }
 
+  /** Corrects a text section, or leaves it out. */
+  async function changeSection(section: LeftOver["sections"][number], values: object) {
+    await changeItem(section.document_id, "chunks", section.id, values);
+    if ("excluded" in values) setDroppedSection({ documentId: section.document_id, id: section.id });
+    await changed();
+  }
+
+  async function bringSectionBack() {
+    await changeItem(droppedSection!.documentId, "chunks", droppedSection!.id, { excluded: false });
+    setDroppedSection(null);
+  }
+
+  const texts = documentId
+    ? leftOvers.filter((item) =>
+        [item.left_out, ...item.kept].some((w) => w.document_id === documentId),
+      )
+    : leftOvers;
   const shown = documentId
     ? groups.filter((group) => group.entries.some((e) => e.document_id === documentId))
     : groups;
-  if (!shown.length && !leftOut.length && !error) return null;
+  if (!shown.length && !texts.length && !leftOut.length && !droppedSection && !error) return null;
 
   return (
     <section className="similar">
-      <h2>Similar entries ({shown.length})</h2>
+      {(shown.length > 0 || leftOut.length > 0) && <h2>Similar entries ({shown.length})</h2>}
       {shown.length > 0 && (
         <p>
           These look like the same thing in different documents. Keep one, correct it, or keep
@@ -148,6 +177,18 @@ export function SimilarEntries(props: {
           </button>
         </div>
       ))}
+      {droppedSection && (
+        <p role="status">
+          Left out a text section.{" "}
+          <button disabled={busy} onClick={() => void act(bringSectionBack)}>Put it back</button>
+        </p>
+      )}
+      <LeftOvers
+        items={texts}
+        busy={busy}
+        onChange={changeSection}
+        onChecked={(item) => void act(() => markChecked(item.fact_id))}
+      />
     </section>
   );
 }

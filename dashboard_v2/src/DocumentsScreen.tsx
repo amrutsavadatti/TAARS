@@ -121,7 +121,7 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
 
       {!documents && !listError && <p>Loading…</p>}
       {documents?.length === 0 && <p>Nothing uploaded yet.</p>}
-      {documents && documents.length > 1 && (
+      {documents && documents.length > 0 && (
         <SimilarEntries
           refreshKey={documents.map((d) => `${d.id} ${d.status} ${d.approved_at}`).join()}
         />

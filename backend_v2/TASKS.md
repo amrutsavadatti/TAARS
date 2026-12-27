@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** B.3. Milestone 3 (evals) follows milestone B.
+**Next task:** milestone 3 (evals).
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -114,7 +114,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 |---|---|---|---|
 | [x] | **B.1 Find similar entries** | Match facts across documents by kind, names and dates; remember "keep both" | Two made-up documents about one job are grouped; two different jobs aren't |
 | [x] | **B.2 Decide in the dashboard** | See each group with its sources and differences; keep one, edit, or keep both | The entries left out stop being used, and can be brought back |
-| [ ] | **B.3 Matching text sections** | Show the sections that still hold a left-out wording, to correct or leave out | A wrong date can be removed from everything the chat reads |
+| [x] | **B.3 Matching text sections** | Show the sections that still hold a left-out wording, to correct or leave out | A wrong date can be removed from everything the chat reads |
 
 ---
 

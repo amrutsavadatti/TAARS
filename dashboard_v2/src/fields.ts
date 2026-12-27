@@ -9,3 +9,5 @@ export const FACT_FIELDS: FieldSpec[] = [
   { name: "skills", label: "Skills, separated by commas", type: "list" },
   { name: "summary", label: "Summary", type: "textarea", clearable: true },
 ];
+
+export const CHUNK_FIELDS: FieldSpec[] = [{ name: "content", label: "Text", type: "textarea" }];

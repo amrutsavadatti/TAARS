@@ -45,6 +45,7 @@ When one is resolved, delete its row. Git keeps the history.
 | 92 | Low | After a field is unshared, earlier answers in the same conversation still hold its value, and they are sent to the model as history. | Drop history that cites a withdrawn source | 6.3 |
 | 93 | Medium | An owner's answer is not checked for protected or salary details, so one could surface under an ordinary question. | Warn the owner when saving | 5.1 |
 | 94 | High | The login lockout is switched off in the local `.env` (`LOGIN_THROTTLE=false`). That line must not reach a deployed server. | Leave it unset when deploying, and check | 6.6 |
+| 95 | Medium | Only the section a left-out fact came from is shown. The same wrong wording elsewhere, such as in a summary or a heading above the section, is not found. | Search the other sections for the differing values; let headings be edited | 6 |
 
 ## Milestone check (2.11)
 | # | Priority | Concern | Possible fix | When |

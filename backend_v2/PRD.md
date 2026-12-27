@@ -532,12 +532,14 @@ Two documents often describe the same job or degree, sometimes with different da
 - Only facts are compared, between different documents. Skills are left out: a repeated skill says nothing new.
 - Code suggests the matches from kind, names and dates. No model is called, and nothing changes until the owner decides.
 - **Keep one** switches the others off, which can be undone. **Edit** corrects an entry first. **Keep both** records that they differ, so they aren't suggested again.
-- The same wording also sits in the text sections, so those are shown for correction too.
+- The same wording also sits in the text sections. For each entry left out, the section it came from is shown beside the entry that was kept, to correct, leave out or mark as fine. A heading above a section can't be corrected.
 
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /api/v1/similar` | Owner | Groups of similar entries |
 | `POST /api/v1/similar/keep-both` | Owner | Record that entries are different things |
+| `GET /api/v1/similar/sections` | Owner | Text around left-out entries |
+| `POST /api/v1/similar/sections/checked` | Owner | Mark that text as fine |
 
 ### Widget
 Keys are stored hashed, so an existing chat key can't be shown. The app makes a new one, shows it once, and stops the old one after a warning.

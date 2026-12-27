@@ -23,7 +23,7 @@ function documentServer(lists: Document[][], upload?: [number, unknown]) {
   const fake = vi.fn(async (_url: string, init: RequestInit) => {
     if (init.method === "POST") return new Response(JSON.stringify(upload![1]), { status: upload![0] });
     if (init.method === "DELETE") return new Response(null, { status: 204 });
-    if (_url.endsWith("/similar")) return new Response("[]");
+    if (_url.includes("/similar")) return new Response("[]");
     const list = lists.length > 1 ? lists.shift() : lists[0];
     return new Response(JSON.stringify(list));
   });

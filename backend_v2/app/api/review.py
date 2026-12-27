@@ -207,6 +207,8 @@ async def change_fact(
     owner_id: OwnerId,
 ) -> FactOut:
     values = change.model_dump(exclude_unset=True)
+    if "excluded" in values:
+        values["text_checked"] = False  # leaving it out again asks again
     item = await _change(request, Fact, owner_id, document_id, fact_id, values)
     return FactOut.model_validate(item)
 

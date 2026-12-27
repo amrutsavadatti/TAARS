@@ -1,5 +1,5 @@
 import { request } from "./api";
-import type { Fact } from "./documentsApi";
+import type { Chunk, Fact } from "./documentsApi";
 
 export interface SimilarEntry extends Fact {
   document_id: string;
@@ -18,3 +18,27 @@ export interface SimilarGroup {
 export const getSimilar = () => request<SimilarGroup[]>("GET", "/similar");
 export const keepAll = (ids: string[]) =>
   request<void>("POST", "/similar/keep-both", { fact_ids: ids });
+
+export interface Wording {
+  document_id: string;
+  filename: string;
+  title: string;
+  organization: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean;
+}
+
+/** A left-out entry whose document still has text that may say the same. */
+export interface LeftOver {
+  fact_id: string;
+  approved: boolean;
+  left_out: Wording;
+  /** The entries still in use about the same thing, to compare against. */
+  kept: Wording[];
+  sections: (Chunk & { document_id: string; also: string[] })[];
+}
+
+export const getLeftOvers = () => request<LeftOver[]>("GET", "/similar/sections");
+export const markChecked = (factId: string) =>
+  request<void>("POST", "/similar/sections/checked", { fact_id: factId });

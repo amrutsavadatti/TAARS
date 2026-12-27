@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { approveDocument, changeItem, type Detail, getDocument, type Kind } from "./documentsApi";
 import { EditableItem, type FieldSpec } from "./EditableItem";
-import { FACT_FIELDS } from "./factFields";
+import { CHUNK_FIELDS, FACT_FIELDS } from "./fields";
 import { SimilarEntries } from "./SimilarEntries";
 
-const CHUNK_FIELDS: FieldSpec[] = [{ name: "content", label: "Text", type: "textarea" }];
 const LINK_FIELDS: FieldSpec[] = [{ name: "url", label: "Web address" }];
 
 export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void }) {
@@ -80,7 +79,7 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
 
       <SimilarEntries
         documentId={id}
-        refreshKey={JSON.stringify([detail.approved_at, detail.facts])}
+        refreshKey={JSON.stringify([detail.approved_at, detail.facts, detail.chunks])}
         onChanged={() => void load()}
       />
 

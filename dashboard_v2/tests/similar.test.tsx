@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { SimilarEntries } from "../src/SimilarEntries";
-import type { SimilarEntry, SimilarGroup } from "../src/similarApi";
+import type { LeftOver, SimilarEntry, SimilarGroup } from "../src/similarApi";
 import { server } from "./server";
 
 const entry = (n: number, extra: Partial<SimilarEntry> = {}): SimilarEntry => ({
@@ -32,6 +32,8 @@ const GROUP: SimilarGroup = {
   entries: [entry(1), entry(2, { end_date: "2024-07", links: ["https://example.com/w"] }), entry(3)],
 };
 const LIST = "GET /api/v1/similar";
+const TEXTS = "GET /api/v1/similar/sections";
+const none = (times: number) => Array.from({ length: times }, () => [200, []] as [number, unknown]);
 const patch = (n: number) => `PATCH /api/v1/documents/d${n}/facts/f${n}`;
 const sent = (fake: ReturnType<typeof server>) =>
   fake.mock.calls
@@ -46,6 +48,7 @@ afterEach(() => {
 test("keeping one leaves the others out, and can be undone", async () => {
   const fake = server({
     [LIST]: [[200, [GROUP]], [200, []], [200, [GROUP]]],
+    [TEXTS]: none(3),
     [patch(1)]: [[200, {}], [200, {}]],
     [patch(3)]: [[200, {}], [200, {}]],
   });
@@ -70,6 +73,7 @@ test("one entry can be removed, or all kept as different things", async () => {
   const two = { ...GROUP, entries: GROUP.entries.slice(0, 2) };
   const fake = server({
     [LIST]: [[200, [GROUP]], [200, [two]], [200, []]],
+    [TEXTS]: none(3),
     [patch(3)]: [[200, {}]],
     "POST /api/v1/similar/keep-both": [[204]],
   });
@@ -83,10 +87,63 @@ test("one entry can be removed, or all kept as different things", async () => {
 });
 
 test("a review shows only the groups its document is part of", async () => {
-  server({ [LIST]: [[200, [GROUP]]] });
+  server({ [LIST]: [[200, [GROUP]]], [TEXTS]: none(1) });
 
   const { container } = render(<SimilarEntries refreshKey="" documentId="elsewhere" />);
   await new Promise((done) => setTimeout(done, 20));
 
   expect(container.textContent).toBe("");
+});
+
+const wording = (n: number, end: string) => ({
+  document_id: `d${n}`,
+  filename: `made-up-${n}.pdf`,
+  title: "Web Developer",
+  organization: "Acme",
+  start_date: "2021-08",
+  end_date: end,
+  is_current: false,
+});
+const LEFT: LeftOver = {
+  fact_id: "f2",
+  approved: true,
+  left_out: wording(2, "2024-07"),
+  kept: [wording(1, "2024-05")],
+  sections: [
+    {
+      id: "c1",
+      document_id: "d2",
+      context: "Resume",
+      content: "At Acme until July 2024.",
+      page: 1,
+      excluded: false,
+      also: ["Barista"],
+    },
+  ],
+};
+
+test("the text around a left-out entry can be corrected and then passed", async () => {
+  const fake = server({
+    [LIST]: none(3),
+    [TEXTS]: [[200, [LEFT]], [200, [LEFT]], [200, []]],
+    "PATCH /api/v1/documents/d2/chunks/c1": [[200, {}]],
+    "POST /api/v1/similar/sections/checked": [[204]],
+  });
+  const user = userEvent.setup();
+  render(<SimilarEntries refreshKey="" />);
+  expect(await screen.findByText("At Acme until July 2024.")).toBeTruthy();
+  expect(screen.getByText(/also leaves out: Barista/)).toBeTruthy();
+  expect(screen.getByText(/You kept/).textContent).toContain("2024-05");
+
+  await user.click(screen.getByRole("button", { name: "Edit section 1 of Web Developer" }));
+  await user.clear(screen.getByLabelText("Text"));
+  await user.type(screen.getByLabelText("Text"), "At Acme until May 2024.");
+  await user.click(screen.getByRole("button", { name: "Save correction" }));
+  await user.click(await screen.findByRole("button", { name: /is fine/ }));
+
+  expect(sent(fake)).toEqual([
+    ["/api/v1/documents/d2/chunks/c1", { content: "At Acme until May 2024." }],
+    ["/api/v1/similar/sections/checked", { fact_id: "f2" }],
+  ]);
+  expect(screen.queryByText(/Text to check/)).toBeNull();
 });

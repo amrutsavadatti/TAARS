@@ -233,6 +233,8 @@ class Fact(Base):
     source_text: Mapped[str]
     page: Mapped[int | None]
     excluded: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Set once the owner has looked at the text around a left-out fact.
+    text_checked: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 class Link(Base):
