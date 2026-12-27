@@ -2,8 +2,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { embedCode, WidgetScreen } from "../src/WidgetScreen";
-import { server } from "./server";
+import { embedCode, WidgetScreen } from "./WidgetScreen";
+import { server } from "../../test/server";
 
 afterEach(() => {
   cleanup();

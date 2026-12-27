@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   addAnswer,
   type Answer,
@@ -9,15 +9,10 @@ import {
   listAnswers,
   listGaps,
 } from "./answersApi";
-import { Pager, Tabs, usePager } from "./Steps";
-
-/** What the form is writing: a new answer, one for a gap, or a change. */
-interface Draft {
-  question: string;
-  answer: string;
-  id?: string;
-  gapId?: string;
-}
+import { Pager } from "../Pager/Pager";
+import { Tabs } from "../Tabs/Tabs";
+import { AnswerForm, type Draft } from "./AnswerForm";
+import { usePager } from "../Pager/usePager";
 
 const EMPTY: Draft = { question: "", answer: "" };
 type Tab = "gaps" | "saved";
@@ -30,14 +25,8 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState("");
-  const answerBox = useRef<HTMLTextAreaElement>(null);
   const gapPages = usePager(gaps.length, 5);
   const savedPages = usePager(answers?.length ?? 0, 5);
-  const writing = draft !== null;
-
-  useEffect(() => {
-    if (writing) answerBox.current?.focus();
-  }, [writing]);
 
   const load = useCallback(async () => {
     try {
@@ -92,35 +81,14 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
 
   if (draft) {
     return (
-      <>
-        <h1>{draft.id ? "Edit your answer" : "Write an answer"}</h1>
-        <p>An answer is used as soon as you save it, so leave out anything you wouldn't tell a visitor.</p>
-        <form onSubmit={submit} noValidate>
-          <label>
-            Question
-            <input
-              maxLength={1000}
-              value={draft.question}
-              onChange={(e) => setDraft({ ...draft, question: e.target.value })}
-            />
-          </label>
-          <label>
-            Answer
-            <textarea
-              ref={answerBox}
-              rows={6}
-              maxLength={4000}
-              value={draft.answer}
-              onChange={(e) => setDraft({ ...draft, answer: e.target.value })}
-            />
-          </label>
-          <div className="actions">
-            <button type="button" onClick={() => (setDraft(null), setError(""))}>Cancel</button>
-            <button className="primary" disabled={busy}>{draft.id ? "Save change" : "Save answer"}</button>
-          </div>
-        </form>
-        {error && <p role="alert">{error}</p>}
-      </>
+      <AnswerForm
+        draft={draft}
+        busy={busy}
+        error={error}
+        onChange={setDraft}
+        onSubmit={submit}
+        onCancel={() => (setDraft(null), setError(""))}
+      />
     );
   }
 

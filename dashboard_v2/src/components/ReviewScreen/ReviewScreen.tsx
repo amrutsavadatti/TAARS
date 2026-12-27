@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { approveDocument, changeItem, type Detail, getDocument, type Kind } from "./documentsApi";
-import { EditableItem, type FieldSpec } from "./EditableItem";
-import { CHUNK_FIELDS, FACT_FIELDS } from "./fields";
-import { SimilarEntries } from "./SimilarEntries";
-import { Pager, Tabs, usePager } from "./Steps";
+import { approveDocument, changeItem, type Detail, getDocument, type Kind } from "../../api/documents";
+import { EditableItem, type FieldSpec } from "../EditableItem/EditableItem";
+import { CHUNK_FIELDS, FACT_FIELDS } from "../EditableItem/fields";
+import { SimilarEntries } from "../SimilarEntries/SimilarEntries";
+import { Pager } from "../Pager/Pager";
+import { Tabs } from "../Tabs/Tabs";
+import { usePager } from "../Pager/usePager";
 
 const LINK_FIELDS: FieldSpec[] = [{ name: "url", label: "Web address" }];
 

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { changeItem } from "./documentsApi";
-import { EditableItem } from "./EditableItem";
-import { FACT_FIELDS } from "./fields";
-import { LeftOverText } from "./LeftOvers";
+import { changeItem } from "../../api/documents";
+import { LeftOverText } from "./LeftOverText";
+import { SimilarGroupCards } from "./SimilarGroupCards";
 import {
   getLeftOvers,
   getSimilar,
@@ -162,55 +161,14 @@ export function SimilarEntries(props: {
       {total === 0 && <p>All settled.</p>}
 
       {group && (
-        <div key={group.entries.map((e) => e.id).join()}>
-          <h2>Are these the same thing?</h2>
-          <p>Keep one, correct it, or keep them all. What differs is <mark>marked</mark>.</p>
-          <ul className="items cards">
-            {group.entries.map((entry) => {
-              const part = (field: string, text: string) =>
-                group.differs.includes(field) ? <mark>{text}</mark> : text;
-              return (
-                <EditableItem
-                  key={entry.id}
-                  name={`${entry.title} from ${entry.filename}`}
-                  item={entry}
-                  fields={FACT_FIELDS}
-                  onChange={(values) => change(entry, values)}
-                >
-                  <div className="muted">
-                    {entry.filename}
-                    {!entry.approved && " (not approved yet, so visitors don't see it)"}
-                  </div>
-                  <strong>{part("title", entry.title)}</strong>
-                  <div>{part("organization", entry.organization ?? "No organization")}</div>
-                  <div>
-                    {part("start_date", entry.start_date ?? "No start date")} to{" "}
-                    {part("end_date", entry.is_current ? "now" : (entry.end_date ?? "no end date"))}
-                  </div>
-                  {entry.summary && <div>{entry.summary}</div>}
-                  {entry.links.length > 0 && (
-                    <div className="muted">
-                      Links, left out along with this entry: {entry.links.join(", ")}
-                    </div>
-                  )}
-                  <button
-                    disabled={busy}
-                    aria-label={`Keep only ${entry.title} from ${entry.filename}`}
-                    onClick={() => void act(() => leaveOut(group.entries.filter((e) => e !== entry)))}
-                  >
-                    Keep only this one
-                  </button>
-                </EditableItem>
-              );
-            })}
-          </ul>
-          <button
-            disabled={busy}
-            onClick={() => void act(() => keepAll(group.entries.map((e) => e.id)))}
-          >
-            Keep {group.entries.length === 2 ? "both" : "all"}, they're different
-          </button>
-        </div>
+        <SimilarGroupCards
+          key={group.entries.map((e) => e.id).join()}
+          group={group}
+          busy={busy}
+          onChange={change}
+          onLeaveOut={(entries) => void act(() => leaveOut(entries))}
+          onKeepAll={(ids) => void act(() => keepAll(ids))}
+        />
       )}
       {text && (
         <LeftOverText

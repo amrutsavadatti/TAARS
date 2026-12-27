@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { App } from "../src/App";
-import { emptyProfile, server } from "./server";
+import { App } from "../App/App";
+import { emptyProfile, server } from "../../test/server";
 
 const script = () => document.querySelector<HTMLScriptElement>("script[data-api-key]");
 

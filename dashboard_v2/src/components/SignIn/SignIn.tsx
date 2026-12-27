@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { type Account, login } from "./api";
+import { type Account, login } from "../../api/client";
 
 export function SignIn({ onSignedIn }: { onSignedIn: (account: Account) => void }) {
   const [email, setEmail] = useState("");

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { request } from "./api";
-import { WIDGET_SCRIPT } from "./ChatPreview";
+import { request } from "../../api/client";
+import { WIDGET_SCRIPT } from "../ChatPreview/ChatPreview";
 
 const attribute = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 

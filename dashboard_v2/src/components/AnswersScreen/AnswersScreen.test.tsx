@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { AnswersScreen } from "../src/AnswersScreen";
+import { AnswersScreen } from "./AnswersScreen";
 
 function answerServer() {
   let answers = [{ id: "a1", question: "Favourite editor?", answer: "Vim.", active: true }];

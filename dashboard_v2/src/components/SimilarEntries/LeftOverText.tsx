@@ -1,5 +1,5 @@
-import { EditableItem } from "./EditableItem";
-import { CHUNK_FIELDS } from "./fields";
+import { EditableItem } from "../EditableItem/EditableItem";
+import { CHUNK_FIELDS } from "../EditableItem/fields";
 import type { LeftOver, Wording } from "./similarApi";
 
 function say(w: Wording) {

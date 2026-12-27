@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { AnswersScreen } from "./AnswersScreen";
-import { type Account, ApiError, logout, me, whenSignedOut } from "./api";
-import { DocumentsScreen } from "./DocumentsScreen";
-import { ChatPreview } from "./ChatPreview";
-import { ProfileScreen } from "./ProfileScreen";
-import { SignIn } from "./SignIn";
-import { WidgetScreen } from "./WidgetScreen";
+import { AnswersScreen } from "../AnswersScreen/AnswersScreen";
+import { type Account, ApiError, logout, me, whenSignedOut } from "../../api/client";
+import { DocumentsScreen } from "../DocumentsScreen/DocumentsScreen";
+import { ChatPreview } from "../ChatPreview/ChatPreview";
+import { ProfileScreen } from "../ProfileScreen/ProfileScreen";
+import { SignIn } from "../SignIn/SignIn";
+import { WidgetScreen } from "../WidgetScreen/WidgetScreen";
 
 type State =
   | { kind: "loading" }

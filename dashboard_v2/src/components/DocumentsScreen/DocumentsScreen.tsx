@@ -1,7 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
-import { deleteDocument, type Document, listDocuments, uploadDocument } from "./documentsApi";
-import { ReviewScreen } from "./ReviewScreen";
-import { SimilarEntries } from "./SimilarEntries";
+import { deleteDocument, type Document, listDocuments, uploadDocument } from "../../api/documents";
+import { ReviewScreen } from "../ReviewScreen/ReviewScreen";
+import { SimilarEntries } from "../SimilarEntries/SimilarEntries";
 
 // The API also takes Markdown and text. The app offers those later (PRD section 14).
 const ACCEPTED = [".pdf", ".docx"];

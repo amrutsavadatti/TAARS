@@ -2,8 +2,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Document } from "../src/documentsApi";
-import { DocumentsScreen } from "../src/DocumentsScreen";
+import type { Document } from "../../api/documents";
+import { DocumentsScreen } from "./DocumentsScreen";
 
 const doc = (status: Document["status"], extra: Partial<Document> = {}): Document => ({
   id: "d1",

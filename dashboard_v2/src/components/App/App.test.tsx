@@ -2,9 +2,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { App } from "../src/App";
-import { request } from "../src/api";
-import { emptyProfile, type Reply, server } from "./server";
+import { App } from "./App";
+import { request } from "../../api/client";
+import { emptyProfile, type Reply, server } from "../../test/server";
 
 const account = { name: "Maya Example", email: "maya@example.com" };
 const signedOut: Reply = [401, { detail: "Sign in first." }];

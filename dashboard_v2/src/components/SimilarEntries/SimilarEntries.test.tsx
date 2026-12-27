@@ -2,9 +2,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { SimilarEntries } from "../src/SimilarEntries";
-import type { LeftOver, SimilarEntry, SimilarGroup } from "../src/similarApi";
-import { server } from "./server";
+import { SimilarEntries } from "./SimilarEntries";
+import type { LeftOver, SimilarEntry, SimilarGroup } from "./similarApi";
+import { server } from "../../test/server";
 
 const entry = (n: number, extra: Partial<SimilarEntry> = {}): SimilarEntry => ({
   id: `f${n}`,
