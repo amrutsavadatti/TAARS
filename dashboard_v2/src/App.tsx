@@ -5,6 +5,7 @@ import { DocumentsScreen } from "./DocumentsScreen";
 import { ChatPreview } from "./ChatPreview";
 import { ProfileScreen } from "./ProfileScreen";
 import { SignIn } from "./SignIn";
+import { WidgetScreen } from "./WidgetScreen";
 
 type State =
   | { kind: "loading" }
@@ -12,7 +13,7 @@ type State =
   | { kind: "signedIn"; account: Account }
   | { kind: "error"; message: string };
 
-const TABS = ["Profile", "Documents", "Answers"] as const;
+const TABS = ["Profile", "Documents", "Answers", "Widget"] as const;
 type Tab = (typeof TABS)[number];
 
 export function App() {
@@ -99,6 +100,11 @@ export function App() {
         {opened.includes("Answers") && (
           <div hidden={tab !== "Answers"}>
             <AnswersScreen active={tab === "Answers"} />
+          </div>
+        )}
+        {opened.includes("Widget") && (
+          <div hidden={tab !== "Widget"}>
+            <WidgetScreen ownerName={state.account.name} />
           </div>
         )}
       </main>

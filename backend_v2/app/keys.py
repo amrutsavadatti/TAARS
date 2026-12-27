@@ -62,3 +62,13 @@ async def find_key(session: AsyncSession, key: str) -> KeyMatch | None:
     )
     row = result.one_or_none()
     return KeyMatch(row.owner_id, row.kind) if row else None
+
+
+async def replace_chat_key(session: AsyncSession, owner_id: uuid.UUID) -> str:
+    """A new chat key. The old one stops working. owner_id must come from their login or key."""
+    key = generate_key("chat")
+    await session.execute(
+        text("SELECT public.replace_chat_key(:owner_id, :key_hash)"),
+        {"owner_id": owner_id, "key_hash": hash_key(key)},
+    )
+    return key
