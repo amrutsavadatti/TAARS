@@ -71,6 +71,8 @@ interface UseSSEOptions {
   onMetadata: (payload: AnswerMetadata) => void;
   /** Called with the cited sources, if the server sends them */
   onSources: (sources: AnswerSource[]) => void;
+  /** Called when the visitor asked to meet. Only backend_v2 sends it. */
+  onBookingAsked: () => void;
   /** Called on network/parse errors */
   onError: (msg: string) => void;
 }
@@ -174,6 +176,8 @@ export function useSSE(opts: UseSSEOptions) {
           // The answer still stands; its sources just can't be opened.
         }
       });
+
+      es.addEventListener("offer_booking", () => opts.onBookingAsked());
 
       // --- Network / server errors ---
       es.onerror = () => {

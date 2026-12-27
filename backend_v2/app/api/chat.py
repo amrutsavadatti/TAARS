@@ -108,8 +108,13 @@ async def _answer(
                 yield _data(data)
             else:
                 output = data
-        yield _event("answer_metadata", _metadata(output))
-        yield _event("answer_sources", [_source(s) for s in output["sources"]])
+        offer = output.get("offer_booking", False)
+        # A bare "pick a time" makes no claim, so it gets no grounding label.
+        if output["sources"] or not offer:
+            yield _event("answer_metadata", _metadata(output))
+            yield _event("answer_sources", [_source(s) for s in output["sources"]])
+        if offer:  # the widget shows its booking prompt
+            yield _event("offer_booking", {})
     except Exception:
         # The response has started, so the failure can only be said in words.
         logger.exception("Answering failed for owner %s", context.owner_id)

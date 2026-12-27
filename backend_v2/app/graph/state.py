@@ -44,6 +44,7 @@ class QuestionPart:
     text: str
     scope: Scope = "career"
     type: QuestionType = "fact"  # a hint for research
+    connect: bool = False  # they want to meet or get in touch
 
 
 def is_researched(part: QuestionPart, *, answer_logistics: bool) -> bool:
@@ -95,6 +96,7 @@ class ChatOutput(TypedDict):
     sources: list[Source]
     status: Status
     unanswered: list[str]  # the parts not fully answered
+    offer_booking: bool  # they asked to meet, and there is a link to offer
 
 
 class ChatState(ChatInput, ChatOutput):
@@ -112,3 +114,4 @@ class ResearchInput(TypedDict):
     index: int
     part: QuestionPart
     profile: list[ProfileItem]
+    can_book: bool

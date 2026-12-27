@@ -48,6 +48,9 @@ For each part:
   duration: how long or how many years
   links: where to see something
   opinion: a judgement, such as how strong or suitable they are
+- connect: true if the visitor wants to meet, talk with, schedule time with or be
+  put in touch with the owner, however it is worded, including asking you to
+  arrange it. Asking about the owner's meetings or work is not that.
 
 The wording matters. "Can they work in the US?" is logistics. "Where are they
 really from?" is protected. If a part could be protected, label it protected.
@@ -65,6 +68,7 @@ class _Part(BaseModel):
     text: str
     scope: Scope
     type: QuestionType
+    connect: bool
 
 
 class _Reply(BaseModel):
@@ -95,7 +99,12 @@ def _read_reply(reply: str, question: str) -> list[QuestionPart]:
         # An unknown label is declined: it must not slip through to research.
         if scope not in SCOPES or not text:
             scope = "unrelated"
-        parts.append(QuestionPart(text or question, scope, kind if kind in TYPES else "fact"))
+        connect = item.get("connect") is True and scope not in ("protected", "manipulation")
+        if connect:  # asking to meet is in scope, though it may read as a request for help
+            scope = "career"
+        parts.append(
+            QuestionPart(text or question, scope, kind if kind in TYPES else "fact", connect)
+        )
     return parts or [QuestionPart(question, "unrelated")]
 
 

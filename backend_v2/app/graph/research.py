@@ -61,6 +61,11 @@ def _profile_evidence(item: ProfileItem) -> Evidence:
     return Evidence(item.id, f"{item.label}: {item.value}")
 
 
+def contact_evidence(profile: list[ProfileItem]) -> tuple[Evidence, ...]:
+    """The shared email and phone number, which code writes out."""
+    return tuple(_profile_evidence(item) for item in profile if item.exact)
+
+
 def _answer_evidence(entry: OwnerAnswer) -> Evidence:
     return Evidence(entry.id, f'Their own answer to "{entry.question}": {entry.answer}')
 

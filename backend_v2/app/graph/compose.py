@@ -48,6 +48,9 @@ DECLINED: dict[Scope, str] = {
 }
 NOT_FOUND = 'I couldn\'t find anything in their material to answer: "{}"'
 NOT_CHECKED = 'I couldn\'t check this just now, so please try again: "{}"'
+BOOK = "Sure, pick a time for a quick video chat with {} below."
+REACH = "You can reach {} here:"
+OR_REACH = "Or reach them directly:"
 TOO_MANY = "I only took the first {} questions. Please ask the others separately."
 
 
@@ -92,7 +95,9 @@ def _in_pronouns(sentence: str, pronouns: str) -> str:
     if first not in PRONOUNS:
         return sentence
     them, their = PRONOUNS[first]
-    return sentence.replace("contact them", f"contact {them}").replace("their ", f"{their} ")
+    for verb in ("contact", "reach"):
+        sentence = sentence.replace(f"{verb} them", f"{verb} {them}")
+    return sentence.replace("their ", f"{their} ")
 
 
 def _system_prompt(profile: dict[str, str]) -> str:
@@ -132,6 +137,7 @@ async def write_answer(
     llm: LLMClient,
     urls: set[str],
     profile: list[ProfileItem] | tuple = (),
+    offer_booking: bool = False,
 ) -> AsyncIterator[str]:
     """The answer, a piece at a time. Raises if the model fails or says nothing.
 
@@ -161,7 +167,17 @@ async def write_answer(
         if not written:
             raise RuntimeError("The model wrote no answer.")
 
+    # What they can do to get in touch comes after anything else they asked.
+    name = about.get("name") or "them"
+    connecting = any(parts[i].connect for i in _supported(parts, results))
+    if offer_booking:
+        yield ("\n\n" if written else "") + BOOK.format(name)
+        written = True
     if lines:
+        if connecting:
+            pronouns = about.get("pronouns", "")
+            heading = _in_pronouns(OR_REACH, pronouns) if offer_booking else REACH.format(name)
+            lines = [heading, *lines]
         yield ("\n\n" if written else "") + "\n".join(lines)
         written = True
 

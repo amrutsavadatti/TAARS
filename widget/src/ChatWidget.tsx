@@ -48,6 +48,8 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
   // The server's name wins. The embed code's is for a backend without it.
   const [ownerName, setOwnerName] = useState(config.ownerName);
   const [bookingUrl, setBookingUrl] = useState("");
+  // They asked to meet, so the prompt shows now, whatever was skipped before.
+  const [askedToBook, setAskedToBook] = useState(false);
   useEffect(() => {
     fetch(`${config.baseUrl}/api/v1/chat/owner?api_key=${encodeURIComponent(config.apiKey)}`)
       .then((response) => (response.ok ? response.json() : null))
@@ -125,6 +127,7 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
         ];
       });
     },
+    onBookingAsked: () => setAskedToBook(true),
     onSources: (sources) => {
       setMessages((prev) => {
         const last = prev[prev.length - 1];
@@ -155,14 +158,15 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
   const answers = messages.filter((m) => m.status && !m.streaming).length;
   const [skippedAt, setSkippedAt] = useState(0);
   const [booked, setBooked] = useState(false);
-  const offerBooking =
-    !!bookingUrl && !booked && !isStreaming && isBookingDue(answers) && skippedAt !== answers;
+  const scheduled = !booked && isBookingDue(answers) && skippedAt !== answers;
+  const offerBooking = !!bookingUrl && !isStreaming && (askedToBook || scheduled);
 
   /** Core send function — adds user bubble, creates empty assistant bubble, starts SSE */
   const sendQuestion = useCallback(
     (question: string, email?: string, name?: string) => {
       const q = question.trim();
       if (!q || isStreaming) return;
+      setAskedToBook(false);
 
       // Add user message
       setMessages((prev) => [
@@ -328,8 +332,14 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
               {offerBooking && (
                 <BookingPrompt
                   url={bookingUrl}
-                  onBook={() => setBooked(true)}
-                  onSkip={() => setSkippedAt(answers)}
+                  onBook={() => {
+                    setBooked(true);
+                    setAskedToBook(false);
+                  }}
+                  onSkip={() => {
+                    setSkippedAt(answers);
+                    setAskedToBook(false);
+                  }}
                 />
               )}
 

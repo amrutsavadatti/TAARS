@@ -37,7 +37,7 @@ def find_nothing(monkeypatch):
     monkeypatch.setattr(nodes, "research_part", research)
 
 
-async def one_line_per_part(parts, results, dropped, llm, urls, profile=()):
+async def one_line_per_part(parts, results, dropped, llm, urls, profile=(), offer_booking=False):
     """Writing is tested on its own. This shows what each part got."""
     for i, part in enumerate(parts):
         verdict = results[i].finding.verdict if i in results else "refused"
@@ -103,7 +103,7 @@ def test_a_three_part_question_fans_out_and_joins_again(owner, monkeypatch):
 
     monkeypatch.setattr(nodes, "research_part", research)
     composed = []
-    async def compose(parts, results, dropped, llm, urls, profile=()):
+    async def compose(parts, results, dropped, llm, urls, profile=(), offer_booking=False):
         composed.append(sorted(results))
         async for piece in one_line_per_part(parts, results, dropped, llm, urls):
             yield piece
@@ -236,4 +236,4 @@ def test_the_visitor_cannot_choose_the_owner(owner):
 def test_only_the_answer_leaves_the_graph(owner):
     output, _ = ask(owner, "Anything?")
 
-    assert set(output) == {"answer", "sources", "status", "unanswered"}
+    assert set(output) == {"answer", "sources", "status", "unanswered", "offer_booking"}

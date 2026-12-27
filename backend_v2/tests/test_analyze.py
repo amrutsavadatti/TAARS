@@ -103,7 +103,7 @@ def test_an_unreadable_reply_is_retried_once_then_fails(raw):
 def test_the_model_is_asked_to_fill_in_every_field():
     schema = _Part.model_json_schema()
 
-    assert set(schema["required"]) == {"text", "scope", "type"}
+    assert set(schema["required"]) == {"text", "scope", "type", "connect"}
 
 
 @pytest.mark.parametrize(

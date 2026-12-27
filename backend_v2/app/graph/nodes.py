@@ -11,7 +11,7 @@ from langgraph.types import Send
 from app.graph.analyze import split_into_parts
 from app.graph.clean import Cleaner
 from app.graph.compose import number_sources, write_answer
-from app.graph.research import research_part
+from app.graph.research import contact_evidence, research_part
 from app.graph.state import (
     ChatContext,
     ChatState,
@@ -57,8 +57,12 @@ async def analyze(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
 
 def fan_out(state: ChatState) -> list[Send] | str:
     """One research branch for each part in scope, run in parallel."""
+    can_book = bool(state["settings"].booking_url)
     branches = [
-        Send("research", ResearchInput(index=index, part=part, profile=state["profile"]))
+        Send(
+            "research",
+            ResearchInput(index=index, part=part, profile=state["profile"], can_book=can_book),
+        )
         for index, part in enumerate(state["parts"])
         if is_researched(part, answer_logistics=state["settings"].answer_logistics)
     ]
@@ -66,6 +70,12 @@ def fan_out(state: ChatState) -> list[Send] | str:
 
 
 async def research(branch: ResearchInput, runtime: Runtime[ChatContext]) -> dict:
+    # Someone who wants to meet needs no research: code gives them the booking
+    # prompt and the shared contact details. With neither, it is looked up as usual.
+    if branch["part"].connect:
+        contacts = contact_evidence(branch["profile"])
+        if contacts or branch["can_book"]:
+            return {"results": [PartResult(branch["index"], Finding("enough", contacts))]}
     try:
         finding = await research_part(branch["part"], runtime.context, branch["profile"])
     except Exception:
@@ -81,9 +91,10 @@ async def compose(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     urls = await approved_urls(runtime.context.sessions, runtime.context.owner_id)
     profile = state["profile"]
     urls |= {item.url for item in profile if item.url}
+    offer_booking = bool(state["settings"].booking_url) and any(p.connect for p in state["parts"])
     pieces = []
     async for piece in write_answer(
-        state["parts"], results, state["dropped"], runtime.context.llm, urls, profile
+        state["parts"], results, state["dropped"], runtime.context.llm, urls, profile, offer_booking
     ):
         runtime.stream_writer(piece)
         pieces.append(piece)
@@ -98,7 +109,7 @@ async def compose(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
     if block := links_block(sources, answer):
         runtime.stream_writer(block)
         answer += block
-    return {"answer": answer}
+    return {"answer": answer, "offer_booking": offer_booking}
 
 
 def overall_status(parts: list[QuestionPart], results: list[PartResult]) -> Status:
