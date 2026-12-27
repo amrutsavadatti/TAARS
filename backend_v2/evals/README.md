@@ -1,7 +1,8 @@
 # Eval owner
 
 Rowan Vale is made up, as is every employer, school and link. `owner/` holds the
-documents and `owner.json` the profile, settings and Rowan's own answers.
+documents, `owner.json` the profile, settings and Rowan's own answers, and
+`questions.toml` what to ask and what a good answer says.
 
 ```bash
 uv run python -m evals.load     # set Rowan up again from scratch (calls the models)

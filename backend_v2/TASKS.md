@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** 3.2 Question set.
+**Next task:** 3.3 Retrieval score.
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -124,7 +124,7 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | | Task | What gets built |
 |---|---|---|
 | [x] | **3.1 Test owner** | A fictional person with a realistic set of documents |
-| [ ] | **3.2 Question set** | About 40 questions with expected behavior, for you to review |
+| [x] | **3.2 Question set** | About 40 questions with expected behavior, for you to review |
 | [ ] | **3.3 Retrieval score** | Whether the right evidence was found |
 | [ ] | **3.4 Answer score** | Support, coverage, refusals and links; saves a baseline |
 
