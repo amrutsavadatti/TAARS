@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AnswersScreen } from "./AnswersScreen";
 import { type Account, ApiError, logout, me, whenSignedOut } from "./api";
 import { DocumentsScreen } from "./DocumentsScreen";
 import { ProfileScreen } from "./ProfileScreen";
@@ -10,7 +11,7 @@ type State =
   | { kind: "signedIn"; account: Account }
   | { kind: "error"; message: string };
 
-const TABS = ["Profile", "Documents"] as const;
+const TABS = ["Profile", "Documents", "Answers"] as const;
 type Tab = (typeof TABS)[number];
 
 export function App() {
@@ -91,6 +92,11 @@ export function App() {
         {opened.includes("Documents") && (
           <div hidden={tab !== "Documents"}>
             <DocumentsScreen />
+          </div>
+        )}
+        {opened.includes("Answers") && (
+          <div hidden={tab !== "Answers"}>
+            <AnswersScreen active={tab === "Answers"} />
           </div>
         )}
       </main>
