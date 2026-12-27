@@ -24,7 +24,9 @@ export function whenSignedOut(handler: () => void) {
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   // The server only accepts a change made with the cookie if this header is there.
   const headers: Record<string, string> = { "X-Requested-With": "taars-dashboard" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // For a file, the browser writes the content type itself.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   let response: Response;
   try {
@@ -32,7 +34,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "Can't reach the server. Is it running?");

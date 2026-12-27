@@ -37,3 +37,17 @@ legend { font-weight: 600; padding: 0 0.4rem; }
 .field > label:first-child { grid-column: 1 / -1; }
 .check { display: flex; gap: 0.4rem; align-items: center; }
 .save { display: flex; gap: 1rem; align-items: center; position: sticky; bottom: 0; padding: 0.75rem 0; background: Canvas; }
+nav { display: flex; gap: 0.25rem; }
+button.tab { background: none; color: inherit; }
+button.tab[aria-current] { background: #2563eb22; font-weight: 600; }
+.documents { list-style: none; padding: 0; }
+.documents li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #8884;
+}
+.confirm { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+button.danger { background: #dc2626; }

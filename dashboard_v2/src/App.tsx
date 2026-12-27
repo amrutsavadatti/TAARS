@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Account, ApiError, logout, me, whenSignedOut } from "./api";
+import { DocumentsScreen } from "./DocumentsScreen";
 import { ProfileScreen } from "./ProfileScreen";
 import { SignIn } from "./SignIn";
 
@@ -9,9 +10,13 @@ type State =
   | { kind: "signedIn"; account: Account }
   | { kind: "error"; message: string };
 
+const TABS = ["Profile", "Documents"] as const;
+type Tab = (typeof TABS)[number];
+
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [signOutError, setSignOutError] = useState("");
+  const [tab, setTab] = useState<Tab>("Profile");
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -58,12 +63,28 @@ export function App() {
     <>
       <header>
         <strong>TAARS</strong>
+        <nav>
+          {TABS.map((name) => (
+            <button
+              key={name}
+              className="tab"
+              aria-current={tab === name ? "page" : undefined}
+              onClick={() => setTab(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
         <span>{state.account.name}</span>
         <button onClick={() => void signOut()}>Sign out</button>
       </header>
       <main>
         {signOutError && <p role="alert">{signOutError}</p>}
-        <ProfileScreen />
+        {/* Hidden, not removed, so unsaved answers survive a look at another tab. */}
+        <div hidden={tab !== "Profile"}>
+          <ProfileScreen />
+        </div>
+        {tab === "Documents" && <DocumentsScreen />}
       </main>
     </>
   );
