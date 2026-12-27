@@ -25,7 +25,7 @@ Paths are from the repository root.
 
 ```bash
 cd backend_v2
-cp .env.example .env              # then put your OPENAI_API_KEY in .env
+cp .env.example .env              # then put NVIDIA_API_KEY and OPENAI_API_KEY in .env
 docker compose up -d --wait       # Postgres on 5433, Valkey on 6380
 uv sync
 uv run alembic upgrade head       # create the tables
@@ -128,7 +128,7 @@ Evals call the real models and cost a little. They use a made-up owner; see
 | Connection refused on 5433 | Start Docker, then `docker compose up -d --wait` |
 | "relation does not exist" or "column does not exist" | `uv run alembic upgrade head` |
 | Upload stays queued or fails | Press **Process uploads**. If it fails, read the API's terminal |
-| "Set the model's API key" | `OPENAI_API_KEY` in `backend_v2/.env`, then restart the API |
+| "Set the model's API key" | `NVIDIA_API_KEY` in `backend_v2/.env`, then restart the API |
 | Too many failed sign-ins | `LOGIN_THROTTLE=false` in `.env` (local only), then restart |
 | Forgot your password | Run `app.set_login` again with the same owner ID |
 | "Today's question limit" | Test from the dashboard, or raise `CHAT_DAILY_LIMIT` |

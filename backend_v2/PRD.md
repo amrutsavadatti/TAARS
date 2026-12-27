@@ -64,7 +64,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C16 | Ingestion is a plain pipeline of step functions, not a LangGraph graph (was P4) | 4 |
 | C17 | Jobs run inside the API process for now, using code that can later run as separate workers | 3, 4, 10, 12 |
 | C18 | LangSmith for tracing and observability, configured in `backend_v2/.env` (git-ignored) | 9, 11 |
-| C19 | The LLM is OpenAI's `gpt-6-luna`, so that real documents don't go to a free endpoint. Reasoning is off, which it requires for tools. NVIDIA and OpenRouter can be set instead for made-up data (was O1). The production model is still open (O7). | 5, 9 |
+| C19 | *Replaced by C44.* The LLM is OpenAI's `gpt-6-luna`, so that real documents don't go to a free endpoint. Reasoning is off, which it requires for tools. NVIDIA and OpenRouter can be set instead for made-up data (was O1). The production model is still open (O7). | 5, 9 |
 | C20 | Hosted reranker: `nvidia/nemotron-3.5-rerank-8b:free` through OpenRouter in development (was O3) | 5, 9 |
 | C21 | Retrieval design: facts lookup, and hybrid search merged by rank, then reranked | 5 |
 | C22 | Within each question part, the LLM chooses among read-only retrieval tools, up to 4 calls. Scope checks, answer writing and citations stay fixed steps. Replaces the separate `grade` and `rewrite` steps (was P7). | 5, 9, 12 |
@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C44 | The server's default model is NVIDIA's free `nvidia/nemotron-3.5-super-vl-120b-a12b`, so that other people's use isn't billed to the site owner. Documents and visitors' questions of anyone who hasn't chosen a model go to that free endpoint, which is offered for testing and may log them. Embeddings are still OpenAI's. | 5, 9 |
 | C43 | An owner can choose their own language model from a fixed list of providers, with their own key, which is stored encrypted. It is tested for tool calls and structured replies before it is saved. Embeddings stay the server's. An owner who picks a free provider accepts its data terms, which relaxes C19 for them. | 5, 9, 14 |
 | C42 | Uploads are processed only when the owner presses **Process uploads**. The API doesn't poll the queue, so an idle server and database do no work. | 3, 4, 12 |
 | C41 | The owner can set the chat header's picture. The dashboard shrinks it to a 128 px PNG, which is the only thing the server accepts, and it is stored in the database. | 8, 14 |
@@ -641,3 +642,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Custom chat picture (C41) |
 | 2026-12-27 | Uploads are processed on request, not by polling (C42) |
 | 2026-12-27 | Owners can choose their own language model (C43) |
+| 2026-12-27 | The server's default model is now NVIDIA's free Nemotron (C44) |

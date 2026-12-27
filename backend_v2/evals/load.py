@@ -65,6 +65,7 @@ def load() -> None:
             with path.open("rb") as file:
                 sent = client.post("/api/v1/documents", files={"file": (path.name, file)}, headers=headers)
             waiting.append(check(sent)["id"])
+        check(client.post("/api/v1/documents/process", headers=headers))
 
         deadline = time.monotonic() + WAIT_SECONDS
         for document_id in waiting:

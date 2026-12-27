@@ -54,15 +54,16 @@ class Settings(BaseSettings):
 
     # Any OpenAI-compatible provider. To use another, change these two, and give
     # LLM_API_KEY unless it is one of the providers below.
-    llm_base_url: str = "https://api.openai.com/v1"
-    llm_model: str = "gpt-6-luna"
+    # The default is free, so that signed-up users don't spend the server's money.
+    llm_base_url: str = "https://integrate.api.nvidia.com/v1"
+    llm_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     llm_api_key: SecretStr | None = None
     # Encrypts the API keys owners save for their own model. A long random value.
     # Without it they can't save one. Changing it means they enter their keys again.
     secrets_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     nvidia_api_key: SecretStr | None = None
-    # Reasoning is slow and not needed here, and gpt-6-luna allows tools only
+    # Reasoning is slow and not needed here, and OpenAI's models allow tools only
     # without it. Set to empty for a model that doesn't take this field.
     llm_reasoning_effort: str | None = "none"
 

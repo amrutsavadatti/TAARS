@@ -33,18 +33,18 @@ def settings_from(tmp_path, monkeypatch):
 
 
 BOTH = "OPENAI_API_KEY=made-up-openai\nNVIDIA_API_KEY=made-up-nvidia\n"
-NVIDIA = "LLM_BASE_URL=https://integrate.api.nvidia.com/v1\n"
+OPENAI = "LLM_BASE_URL=https://api.openai.com/v1\n"
 
 
 @pytest.mark.parametrize(
     "env, key",
     [
-        (BOTH, "made-up-openai"),
-        (BOTH + NVIDIA, "made-up-nvidia"),
+        (BOTH, "made-up-nvidia"),
+        (BOTH + OPENAI, "made-up-openai"),
         (BOTH + "LLM_BASE_URL=https://other.example.com/v1\n", ""),
         (BOTH + "LLM_BASE_URL=https://api.openai.com.example.com/v1\n", ""),
         (BOTH + "LLM_BASE_URL=https://other.example.com/v1\nLLM_API_KEY=made-up\n", "made-up"),
-        ("OPENAI_API_KEY=made-up-openai\n" + NVIDIA, ""),
+        ("OPENAI_API_KEY=made-up-openai\n", ""),
     ],
 )
 def test_a_key_only_goes_to_its_own_provider(settings_from, env, key):

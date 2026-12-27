@@ -46,9 +46,12 @@ def _box(settings: Settings) -> Fernet | None:
 
 
 def client_for(provider: str, model: str, api_key: str) -> LLMClient:
-    # OpenAI's reasoning models only use tools with reasoning off. Others
-    # don't take the setting at all.
-    reasoning = "none" if provider == "openai" and model.startswith(("gpt-5", "gpt-6")) else None
+    # Thinking is turned off where we know how: it is slow, and OpenAI's models
+    # only use tools without it. Other models don't all take the setting.
+    quiet = (provider == "openai" and model.startswith(("gpt-5", "gpt-6"))) or (
+        provider == "nvidia" and "nemotron" in model
+    )
+    reasoning = "none" if quiet else None
     return OpenAICompatibleLLM(PROVIDERS[provider].base_url, model, api_key, reasoning)
 
 
