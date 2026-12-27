@@ -1,4 +1,5 @@
-"""How long the owner has used a skill or held a kind of role. Code does the sums.
+"""How long the owner has used a skill, held a kind of role or been with an employer.
+Code does the sums.
 
 Dates are often only years, so the answer is a range. Time that two entries
 share is counted once. Paid roles and projects are kept apart, so that a long
@@ -76,17 +77,22 @@ async def calculate_experience(
     *,
     skill: str | None = None,
     role: str | None = None,
+    organization: str | None = None,
     today: date | None = None,
 ) -> Experience:
-    """Give either a skill or a role. owner_id must come from the API key."""
-    if bool(skill) == bool(role):
-        raise ValueError("Give a skill or a role, not both.")
+    """Give a skill or a role, an employer, or one of each.
+
+    owner_id must come from the API key.
+    """
+    if (skill and role) or not (skill or role or organization):
+        raise ValueError("Give a skill or a role, not both, or an employer.")
     today = today or date.today()
-    if skill:
-        matches = await lookup_facts(sessions, owner_id, skill=skill)
-    else:
-        roles = await lookup_facts(sessions, owner_id, kind="role")
-        matches = [f for f in roles if mentions(f.title, role)]
+    matches = await lookup_facts(
+        sessions, owner_id, kind=None if skill else "role",
+        skill=skill, organization=organization,
+    )
+    if role:
+        matches = [f for f in matches if mentions(f.title, role)]
 
     spans: dict[str, list] = {"role": [], "project": []}
     counted, undated = [], []

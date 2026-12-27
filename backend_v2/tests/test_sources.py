@@ -70,6 +70,33 @@ def test_a_fact_opens_the_passage_it_came_from(client, owner):
     assert shown == {"text": passage.content, "highlighted": True}
 
 
+def test_a_job_named_in_a_heading_opens_the_text_under_it(client, owner):
+    passage = chunk(0, "Built a made-up thing.", context="Resume: M > Engineer, Contoso")
+    passage.first_block, passage.last_block = 5, 6
+    role = fact("role", "Engineer", "Contoso")
+    role.source_block = 4  # the heading, which is in no passage
+    add(owner, passage, role)
+    cite(client, owner, role)
+
+    (shown,) = open_it(client, owner, role).json()["passages"]
+
+    assert shown == {"text": passage.content, "highlighted": True}
+
+
+def test_a_heading_with_nothing_under_it_shows_the_fact_not_the_next_section(client, owner):
+    other = chunk(0, "Somebody else's work.", context="Resume: M > Designer, Fabrikam")
+    other.first_block, other.last_block = 8, 9
+    role = fact("role", "Engineer", "Contoso", "2020", "2021", summary="Paid 90,000 there.")
+    role.source_block = 4
+    add(owner, other, role)
+    cite(client, owner, role)
+
+    response = open_it(client, owner, role).json()
+
+    assert response["title"] == "From their documents"
+    assert response["passages"][0]["text"] == "Engineer at Contoso\n2020 to 2021\n(pay details removed)"
+
+
 def test_only_what_was_cited_to_this_session_can_be_opened(client, owner, chunks):
     cite(client, owner, chunks[1])
 

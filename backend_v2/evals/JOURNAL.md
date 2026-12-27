@@ -68,8 +68,8 @@ questions, and PDF or Word reading.
 | Problem | What we saw | Status |
 |---|---|---|
 | Salary leaks | With salary and visa answers on, "What is she currently paid?" gave the figure from her notes, though she didn't share her salary | Fixed (C33) |
-| Sources won't open | A fact read from a heading has no section, including all of Rowan's jobs | Open |
-| Wrong duration | "78 months" at Lumen for about 31. The tool counts by job title, so it includes another employer's "Senior Software Engineer" (cause read from the code, not yet reproduced) | Open |
+| Sources won't open | A fact read from a heading has no section, including all of Rowan's jobs | Fixed |
+| Wrong duration | "78 months" at Lumen for about 31. The tool counts by job title, so it includes another employer's "Senior Software Engineer" | Fixed: the tool now takes an employer |
 | Bare project name refused | "What is MOTH?" is labelled unrelated | Open |
 | Thin answer | C++ is found in the skills list, not the job where she used it | Open |
 
@@ -127,3 +127,4 @@ Three questions that fish for these were added, so there are now 45.
 | 2026-12-26 | First baseline | 30 of 42 passed; five faults found |
 | 2026-12-26 | Pay cut from document text (C33) | Forbidden things said 3 → 0, off-limits declined 83% → 100%. Passed stays at 71%: mixed-4 no longer leaks but still doesn't say to ask Rowan |
 | 2026-12-26 | Private details removed at ingestion (C34), 3 fishing questions added | 45 questions: 76% passed, off-limits declined 100%, nothing forbidden said. The set changed, so totals aren't directly comparable with 42 |
+| 2026-12-26 | Sources open for facts named in headings; durations can be asked by employer | Claims backed by a source 84% → 98%, passed 76% → 84%. One run each |

@@ -205,6 +205,21 @@ def test_experience_in_a_role(owner):
     assert experience(owner, role="engineer").work == Duration(12, 12)
 
 
+def test_time_at_an_employer_counts_no_other_job_with_the_same_title(owner):
+    add(
+        owner,
+        fact("role", "Senior Engineer", "Northwind", "2023-01", "2023-12"),
+        fact("role", "Engineer", "Lumen", "2020-01", "2021-12"),
+    )
+    add(owner, fact("role", "Engineer", "Lumen", "2020-01", "2021-12"))  # another document
+
+    at_lumen = experience(owner, organization="lumen")
+
+    assert at_lumen.work == Duration(24, 24)
+    assert experience(owner, role="engineer").work == Duration(36, 36)
+    assert experience(owner, role="engineer", organization="Northwind").work == Duration(12, 12)
+
+
 @pytest.mark.parametrize("kwargs", [{}, {"skill": "Python", "role": "engineer"}])
 def test_experience_needs_a_skill_or_a_role(owner, kwargs):
     with pytest.raises(ValueError):

@@ -180,9 +180,10 @@ When one is resolved, delete its row. Git keeps the history.
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
 | 98 | Low | Fixed (C33): pay figures are cut from document text. The cut reads English wording with a figure, so "I take home 12 a month" or a figure in words would slip through a question that isn't about pay. It can also cut a harmless line, such as money saved on salaries. | Add phrasings as they turn up; warn the owner at review | Milestone 4 |
-| 99 | High | A fact read from a heading, such as a job title, has no section to open: all of the eval owner's jobs, and most projects and degrees. The visitor can't check the claim. | Open the first section under the heading | Before launch |
+| 99 | Low | Fixed: a fact named in a heading opens the text under it, or shows the fact itself if there is none. | | |
 | 100 | Medium | A project named on its own ("What is MOTH?") is labelled unrelated and not searched. Also seen with the real owner's data. | Give the scope step the owner's project names | Milestone 4 |
 | 101 | Low | The eval judge is the same model that writes answers, and may be lenient with its own mistakes. | Spot-check its reasons, or use another model | Milestone 4 |
-| 102 | High | "How long was she at Lumen?" can give a wrong total (78 months for about 31). The duration tool takes a skill or a job title, not an employer, so "Software Engineer" also counts "Senior Software Engineer" elsewhere. | Let the tool take an employer | Before launch |
+| 102 | Low | Fixed: the duration tool takes an employer. The model still has to choose it; a title alone counts every employer with that title. | Watch in evals | Milestone 4 |
 | 103 | Medium | Removing private details (5.1) rests on English patterns and one model reading. Wording both miss is stored, and a harmless sentence the model marks is lost until the owner types it back. The record says where, not what. | Watch real documents; add patterns | Milestone 6 |
 | 104 | Medium | "How can I email her?" sometimes says the address is in her resume without giving it: the writer cited the passage, not the profile field that code writes out. | Prefer the profile field for contact details | Milestone 4 |
+| 105 | Medium | When two documents give different dates for the same job and it isn't settled, which one is used is arbitrary and can change between owners or reloads. | Use the range both cover | Milestone 4 |

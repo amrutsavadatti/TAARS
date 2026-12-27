@@ -91,22 +91,29 @@ async def lookup_facts_tool(
 
 @tool("calculate_experience", response_format="content_and_artifact")
 async def calculate_experience_tool(
-    runtime: ToolRuntime[ChatContext], skill: str | None = None, role: str | None = None
+    runtime: ToolRuntime[ChatContext],
+    skill: str | None = None,
+    role: str | None = None,
+    organization: str | None = None,
 ):
-    """How long they have used a skill, or held a kind of role.
+    """How long they have used a skill, held a kind of role, or been with an employer.
 
-    Give either a skill or a role, not both. Never work out dates yourself.
+    Give a skill or a role, not both. When the question names an employer or
+    school, give it as organization, alone or with the skill or role: a job
+    title can be shared by jobs at different places. Never work out dates
+    yourself.
     """
-    if bool(skill) == bool(role):
-        return "Give a skill or a role, not both.", Found()
+    if (skill and role) or not (skill or role or organization):
+        return "Give a skill or a role, not both, or an organization.", Found()
     context = runtime.context
     found = await calculate_experience(
-        context.sessions, context.owner_id, skill=skill, role=role
+        context.sessions, context.owner_id, skill=skill, role=role, organization=organization
     )
+    asked = " at ".join(filter(None, [skill or role, organization]))
     if not found.listed:
-        return f"'{skill or role}' is not in their facts. {SEARCH_INSTEAD}", Found()
+        return f"'{asked}' is not in their facts. {SEARCH_INSTEAD}", Found()
     total = (
-        f"Experience with '{skill or role}', from the dated entries below: "
+        f"Experience with '{asked}', from the dated entries below: "
         f"{_months(found.work)} in jobs, {_months(found.projects)} in projects."
     )
     if found.undated:
