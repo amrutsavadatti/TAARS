@@ -16,6 +16,7 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { BookingPrompt, isBookingDue } from "./components/BookingPrompt";
 import { MessageList, type Message } from "./components/MessageList";
 import { SourcePopup, webUrl } from "./components/SourcePopup";
+import type { WidgetColors } from "./theme";
 import { SuggestedQuestions } from "./components/SuggestedQuestions";
 import { IdentityGateScreen } from "./components/IdentityGateScreen";
 import { RateLimitScreen } from "./components/RateLimitScreen";
@@ -42,7 +43,13 @@ function nextId() {
   return `m${++msgCounter}`;
 }
 
-export function ChatWidget({ config }: { config: WidgetConfig }) {
+export function ChatWidget({
+  config,
+  onColors,
+}: {
+  config: WidgetConfig;
+  onColors: (colors: WidgetColors | null) => void;
+}) {
   const sessionId = useRef(getSessionId()).current;
 
   // The server's name wins. The embed code's is for a backend without it.
@@ -50,15 +57,6 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
   const [bookingUrl, setBookingUrl] = useState("");
   // They asked to meet, so the prompt shows now, whatever was skipped before.
   const [askedToBook, setAskedToBook] = useState(false);
-  useEffect(() => {
-    fetch(`${config.baseUrl}/api/v1/chat/owner?api_key=${encodeURIComponent(config.apiKey)}`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((owner) => {
-        if (owner?.name) setOwnerName(owner.name);
-        if (owner?.booking_url) setBookingUrl(webUrl(owner.booking_url) ?? "");
-      })
-      .catch(() => {});
-  }, [config.baseUrl, config.apiKey]);
   const greeting =
     config.greeting ||
     `Hi! I'm ${ownerName}'s career assistant. Ask me anything about their experience, skills, or projects.`;
@@ -66,6 +64,18 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
   // --- UI state ---
   const [openSource, setOpenSource] = useState<AnswerSource | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  // Asked again when the chat is opened, so saved changes show without a reload.
+  useEffect(() => {
+    fetch(`${config.baseUrl}/api/v1/chat/owner?api_key=${encodeURIComponent(config.apiKey)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((owner) => {
+        if (!owner) return;
+        if (owner.name) setOwnerName(owner.name);
+        setBookingUrl(webUrl(owner.booking_url ?? null) ?? "");
+        onColors(owner.colors ?? null);
+      })
+      .catch(() => {});
+  }, [config.baseUrl, config.apiKey, isOpen]);
   const [screen, setScreen] = useState<Screen>("chat");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { request } from "../../api/client";
 import { WIDGET_SCRIPT } from "../ChatPreview/ChatPreview";
 import { BookingLink } from "./BookingLink";
+import { WidgetColors } from "./WidgetColors";
 
 // No name here: the widget asks the server, so it can't go out of date.
 export function embedCode(key: string, origin = window.location.origin) {
@@ -76,6 +77,7 @@ export function WidgetScreen() {
         This address only works while the app runs on your computer. It changes once TAARS is hosted.
       </p>
       <BookingLink />
+      <WidgetColors />
     </>
   );
 }

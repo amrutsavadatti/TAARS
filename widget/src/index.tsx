@@ -31,6 +31,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { ChatWidget, type WidgetConfig } from "./ChatWidget";
+import { applyColors } from "./theme";
 import widgetCSS from "./styles/widget.css?inline";
 
 /** Resolve base URL from the script tag that loaded us */
@@ -104,7 +105,9 @@ class CareerAssistantWidget extends HTMLElement {
 
     // Mount React
     this._root = createRoot(container);
-    this._root.render(<ChatWidget config={config} />);
+    this._root.render(
+      <ChatWidget config={config} onColors={(colors) => applyColors(this, colors)} />,
+    );
   }
 
   disconnectedCallback() {

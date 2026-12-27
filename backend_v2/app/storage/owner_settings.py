@@ -17,6 +17,7 @@ class OwnerSettings:
     answer_logistics: bool = False
     # Where a visitor can book a video chat. None means they aren't asked.
     booking_url: str | None = None
+    widget_colors: dict | None = None  # None keeps the widget's own
 
 
 async def load_owner_settings(
@@ -25,7 +26,11 @@ async def load_owner_settings(
     async with owner_session(sessions, owner_id) as session:
         row = await session.scalar(select(OwnerSetting).where(OwnerSetting.owner_id == owner_id))
         # No row means nothing has been changed from the defaults.
-        return OwnerSettings(row.answer_logistics, row.booking_url) if row else OwnerSettings()
+        return (
+        OwnerSettings(row.answer_logistics, row.booking_url, row.widget_colors)
+        if row
+        else OwnerSettings()
+    )
 
 
 async def _save(
@@ -51,3 +56,9 @@ async def save_booking_url(
     sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, url: str | None
 ) -> None:
     await _save(sessions, owner_id, {"booking_url": url})
+
+
+async def save_widget_colors(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, colors: dict | None
+) -> None:
+    await _save(sessions, owner_id, {"widget_colors": colors})

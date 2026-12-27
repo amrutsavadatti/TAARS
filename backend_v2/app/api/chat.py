@@ -169,9 +169,13 @@ async def source(
 
 @router.get("/owner")
 async def owner(request: Request, caller: Caller) -> dict:
-    """What the widget shows: whose assistant it is, and where to book a chat."""
+    """What the widget shows: whose assistant it is, its colours, and where to book."""
     sessions = request.app.state.sessions
     async with owner_session(sessions, caller.owner_id) as session:
         name = await owner_name(session, caller.owner_id)
     settings = await load_owner_settings(sessions, caller.owner_id)
-    return {"name": name, "booking_url": settings.booking_url}
+    return {
+        "name": name,
+        "booking_url": settings.booking_url,
+        "colors": settings.widget_colors,
+    }
