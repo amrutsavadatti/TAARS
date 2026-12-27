@@ -203,3 +203,11 @@ def test_two_owners_cannot_share_an_email(migrated_db):
 
     with pytest.raises(ValueError, match="already uses"):
         give_login(other.owner_id, email)
+
+
+def test_the_block_can_be_switched_off_for_development():
+    throttle = LoginThrottle(enabled=False)
+    for _ in range(50):
+        throttle.failed("1.2.3.4", "maya@example.com")
+
+    assert not throttle.blocked("1.2.3.4", "maya@example.com")

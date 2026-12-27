@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.embedder = create_embedder(settings)
     app.state.llm = llm = create_llm(settings)
     app.state.tracer = tracing.create_tracer(settings)
-    app.state.login_throttle = LoginThrottle()
+    app.state.login_throttle = LoginThrottle(enabled=settings.login_throttle)
     valkey = rate_limit.connect(settings.valkey_url)
     app.state.rate_limiter = rate_limit.RateLimiter(valkey, settings.chat_daily_limit)
 

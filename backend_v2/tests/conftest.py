@@ -40,6 +40,12 @@ def no_shared_valkey(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def login_throttle_on(monkeypatch):
+    """Whatever .env says, tests run with the lockout as deployed."""
+    monkeypatch.setattr(main.settings, "login_throttle", True)
+
+
+@pytest.fixture(autouse=True)
 def no_tracing(monkeypatch):
     """Whatever .env says, no test sends anything to LangSmith."""
     monkeypatch.setattr(main.settings, "trace_chat", False)

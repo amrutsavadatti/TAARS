@@ -14,7 +14,8 @@ MAX_KEYS = 10_000
 
 
 class LoginThrottle:
-    def __init__(self, clock=time.monotonic) -> None:
+    def __init__(self, clock=time.monotonic, *, enabled: bool = True) -> None:
+        self.enabled = enabled
         self.clock = clock
         self.failures: dict[str, list[float]] = {}
 
@@ -34,7 +35,9 @@ class LoginThrottle:
         return recent
 
     def blocked(self, address: str, email: str) -> bool:
-        return any(len(self._recent(key)) >= limit for key, limit in self._limits(address, email))
+        return self.enabled and any(
+            len(self._recent(key)) >= limit for key, limit in self._limits(address, email)
+        )
 
     def failed(self, address: str, email: str) -> None:
         if len(self.failures) >= MAX_KEYS:
