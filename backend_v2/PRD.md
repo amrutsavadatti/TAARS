@@ -452,7 +452,7 @@ The step-by-step breakdown and progress are in [TASKS.md](TASKS.md).
 | **A. Owner app** (built before 3) | Simple login, profile and questionnaire, owner's answers, and a React app for all of it (section 14) | An owner can set up a working widget without using a terminal, apart from account creation |
 | **3. Evals** | Test set and runner | One command produces a baseline score |
 | **4. Better retrieval** | Reranking, validated links, and a comparison of the tool loop with fixed retrieval | Each part improves the evals, or is dropped |
-| **5. Product features** | Job fit, sensitive-content flags, conflict detection | Launch targets are met |
+| **5. Product features** | Job fit, sensitive-content flags | Launch targets are met |
 | **6. Launch readiness** | Decide whether to move ingestion to separate workers; OAuth login, domain restrictions, spending caps, retention | Security requirements in section 9 are verified |
 
 v2 stays private until milestone 6. Until sensitive-content flags arrive in milestone 5, review documents manually.
@@ -526,6 +526,19 @@ The real widget, built from the same code as on a website, sits in the corner of
 - It answers as it would for a visitor: approved documents and shared profile fields only.
 - Its questions don't count against the visitor limit and aren't added to unanswered questions. They still cost model calls.
 
+### Similar entries
+Two documents often describe the same job or degree, sometimes with different dates or names. The owner sees such entries together, with the file each came from and what differs, and decides.
+
+- Only facts are compared, between different documents. Skills are left out: a repeated skill says nothing new.
+- Code suggests the matches from kind, names and dates. No model is called, and nothing changes until the owner decides.
+- **Keep one** switches the others off, which can be undone. **Edit** corrects an entry first. **Keep both** records that they differ, so they aren't suggested again.
+- The same wording also sits in the text sections, so those are shown for correction too.
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `GET /api/v1/similar` | Owner | Groups of similar entries |
+| `POST /api/v1/similar/keep-both` | Owner | Record that entries are different things |
+
 ### Widget
 Keys are stored hashed, so an existing chat key can't be shown. The app makes a new one, shows it once, and stops the old one after a warning.
 
@@ -573,3 +586,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | The owner app includes a preview of the real chat widget (section 14) |
 | 2026-12-26 | Filling in a profile field shares it by default in the app (section 14) |
 | 2026-12-26 | Cited links are written under the answer as well as in the sources (section 7) |
+| 2026-12-27 | Conflict detection moves forward as similar entries the owner decides on (section 14) |

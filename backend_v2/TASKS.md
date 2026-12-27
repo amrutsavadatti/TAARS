@@ -2,7 +2,7 @@
 
 Built from [PRD.md](PRD.md). The PRD says what and why; this file tracks the order of work.
 
-**Next task:** milestone 3 (evals).
+**Next task:** B.2. Milestone 3 (evals) follows milestone B.
 
 ## How we work
 1. Do **one task**, then stop for review.
@@ -107,6 +107,17 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 
 ---
 
+## Milestone B: Similar entries
+**Result:** when two documents describe the same thing, the owner sees both and decides (PRD section 14).
+
+| | Task | What gets built | Done when |
+|---|---|---|---|
+| [x] | **B.1 Find similar entries** | Match facts across documents by kind, names and dates; remember "keep both" | Two made-up documents about one job are grouped; two different jobs aren't |
+| [ ] | **B.2 Decide in the dashboard** | See each group with its sources and differences; keep one, edit, or keep both | The entries left out stop being used, and can be brought back |
+| [ ] | **B.3 Matching text sections** | Show the sections that still hold a left-out wording, to correct or leave out | A wrong date can be removed from everything the chat reads |
+
+---
+
 ## Milestone 3: Evals
 **Result:** one command gives a baseline score.
 
@@ -131,7 +142,6 @@ Milestones 1 and 2 are detailed. Later ones are rougher on purpose, and get refi
 | | Task | What gets built |
 |---|---|---|
 | [ ] | **5.1 Sensitive content** | Flag phone numbers, addresses, salaries and similar before approval |
-| [ ] | **5.2 Conflicts** | Flag documents that disagree, such as on dates |
 | [ ] | **5.3 Job fit** | Long input by POST; requirements grouped as strong, partial or not mentioned |
 | [ ] | **5.4 Job fit in the widget** | Let visitors paste a job description |
 

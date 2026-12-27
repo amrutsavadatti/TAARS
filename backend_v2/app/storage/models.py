@@ -98,6 +98,31 @@ class OwnerAnswer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class DistinctFacts(Base):
+    """Two facts that look alike and the owner says aren't the same thing."""
+
+    __tablename__ = "distinct_facts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["first_id", "owner_id"],
+            ["facts.id", "facts.owner_id"],
+            name="fk_distinct_facts_first",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["second_id", "owner_id"],
+            ["facts.id", "facts.owner_id"],
+            name="fk_distinct_facts_second",
+            ondelete="CASCADE",
+        ),
+    )
+
+    # The smaller ID is the first, so a pair is stored once.
+    first_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    second_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[uuid.UUID] = mapped_column(index=True)
+
+
 class ApiKey(Base):
     __tablename__ = "api_keys"
     __table_args__ = (CheckConstraint("kind IN ('chat', 'owner')", name="kind"),)
