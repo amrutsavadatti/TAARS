@@ -367,6 +367,7 @@ class OwnerSetting(Base):
     answer_logistics: Mapped[bool] = mapped_column(server_default=text("false"))
     booking_url: Mapped[str | None]
     widget_colors: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    avatar: Mapped[str | None]  # a PNG data URL
 
 
 class ContentGap(Base):

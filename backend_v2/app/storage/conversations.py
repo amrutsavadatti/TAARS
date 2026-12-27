@@ -6,9 +6,10 @@ only finds conversations belonging to that owner.
 
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -19,6 +20,9 @@ Status = Literal["SUPPORTED", "PARTIAL", "UNANSWERABLE"]
 # Enough to follow "tell me more about that" without a long prompt.
 RECENT_TURNS = 6
 MAX_SESSION_ID_LENGTH = 200
+# How long a visitor can get their chat back, and how much of it.
+SHOWN_FOR = timedelta(days=7)
+SHOWN_TURNS = 50
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,32 @@ async def load_history(
             )
             .order_by(Message.number.desc())
             .limit(limit)
+        )
+        newest_first = [
+            Turn(m.question, m.answer, m.status, tuple(m.evidence), tuple(m.cited))
+            for m in messages
+        ]
+    return newest_first[::-1]
+
+
+async def past_turns(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, session_id: str, preview: bool
+) -> list[Turn]:
+    """What this conversation may be shown again, oldest first."""
+    _check(session_id)
+    async with owner_session(sessions, owner_id) as session:
+        messages = await session.scalars(
+            select(Message)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.owner_id == owner_id,
+                Conversation.owner_id == owner_id,
+                Conversation.session_id == session_id,
+                Message.preview.is_(True) if preview else Message.preview.is_not(True),
+                Message.created_at > func.now() - SHOWN_FOR,
+            )
+            .order_by(Message.number.desc())
+            .limit(SHOWN_TURNS)
         )
         newest_first = [
             Turn(m.question, m.answer, m.status, tuple(m.evidence), tuple(m.cited))

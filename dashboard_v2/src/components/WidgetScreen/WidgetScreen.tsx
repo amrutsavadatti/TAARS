@@ -2,6 +2,7 @@ import { useState } from "react";
 import { request } from "../../api/client";
 import { WIDGET_SCRIPT } from "../ChatPreview/ChatPreview";
 import { BookingLink } from "./BookingLink";
+import { WidgetAvatar } from "./WidgetAvatar";
 import { WidgetColors } from "./WidgetColors";
 
 // No name here: the widget asks the server, so it can't go out of date.
@@ -78,6 +79,7 @@ export function WidgetScreen() {
       </p>
       <BookingLink />
       <WidgetColors />
+      <WidgetAvatar />
     </>
   );
 }

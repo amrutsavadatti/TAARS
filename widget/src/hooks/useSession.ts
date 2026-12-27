@@ -18,12 +18,10 @@ function generateId(): string {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return crypto.randomUUID();
   }
-  // Fallback — good enough for a session identifier
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  // randomUUID is missing on plain http. The ID opens the chat again, so it
+  // still has to be impossible to guess.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** Get (or create) the persistent session ID */
@@ -38,6 +36,17 @@ export function getSessionId(): string {
     // localStorage blocked (private browsing, iframe sandbox) — use in-memory
     return generateId();
   }
+}
+
+/** Forget the conversation so far, and start another. */
+export function newSessionId(): string {
+  const id = generateId();
+  try {
+    localStorage.setItem(SESSION_KEY, id);
+  } catch {
+    // ignore
+  }
+  return id;
 }
 
 /** Save visitor email for pre-fill (called after identity gate submission) */

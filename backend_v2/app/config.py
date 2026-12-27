@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # Locks sign-in for a while after wrong passwords. Only switch it off on your
     # own machine.
     login_throttle: bool = True
+    # Lets anyone who can reach the app create an account. Their documents and
+    # visitors use your model key, so switch it off before others can reach it.
+    signup_enabled: bool = True
     # Sends each chat to LangSmith: questions, passages found and answers.
     trace_chat: bool = False
     langsmith_api_key: SecretStr | None = None

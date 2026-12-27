@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import rate_limit, tracing
 from app.login_throttle import LoginThrottle
-from app.api import analytics, answers, booking, chat, chat_key, colors, documents, gaps, login, profile, review
+from app.api import analytics, answers, avatar, booking, chat, chat_key, colors, documents, gaps, login, profile, review
 from app.api import settings as settings_api
 from app.api import similar
 from app.config import Settings
@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.llm = llm = create_llm(settings)
     app.state.tracer = tracing.create_tracer(settings)
     app.state.login_throttle = LoginThrottle(enabled=settings.login_throttle)
+    app.state.signup_enabled = settings.signup_enabled
     valkey = rate_limit.connect(settings.valkey_url)
     app.state.rate_limiter = rate_limit.RateLimiter(valkey, settings.chat_daily_limit)
 
@@ -78,6 +79,7 @@ app.include_router(gaps.router)
 app.include_router(chat_key.router)
 app.include_router(similar.router)
 app.include_router(analytics.router)
+app.include_router(avatar.router)
 app.include_router(booking.router)
 app.include_router(colors.router)
 app.include_router(documents.router)

@@ -59,4 +59,6 @@ async function errorMessage(response: Response): Promise<string> {
 export const me = () => request<Account>("GET", "/me");
 export const login = (email: string, password: string) =>
   request<Account>("POST", "/login", { email, password });
+export const signup = (name: string, email: string, password: string) =>
+  request<Account>("POST", "/signup", { name, email, password });
 export const logout = () => request<void>("POST", "/logout");

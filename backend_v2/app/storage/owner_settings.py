@@ -62,3 +62,18 @@ async def save_widget_colors(
     sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, colors: dict | None
 ) -> None:
     await _save(sessions, owner_id, {"widget_colors": colors})
+
+
+# The picture is kept out of OwnerSettings, which every chat turn loads and traces.
+async def load_avatar(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID
+) -> str | None:
+    async with owner_session(sessions, owner_id) as session:
+        row = await session.get(OwnerSetting, owner_id)
+        return row.avatar if row else None
+
+
+async def save_avatar(
+    sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, image: str | None
+) -> None:
+    await _save(sessions, owner_id, {"avatar": image})

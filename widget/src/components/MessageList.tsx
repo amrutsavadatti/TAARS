@@ -19,6 +19,8 @@ interface Props {
   messages: Message[];
   greeting: string;
   onOpenSource: (source: AnswerSource) => void;
+  /** Not given while an answer is arriving */
+  onClear?: () => void;
 }
 
 const ADDRESS = /(https?:\/\/[^\s<>"']+)/;
@@ -81,7 +83,7 @@ function TypingIndicator() {
   );
 }
 
-export function MessageList({ messages, greeting, onOpenSource }: Props) {
+export function MessageList({ messages, greeting, onOpenSource, onClear }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom whenever messages change
@@ -147,6 +149,12 @@ export function MessageList({ messages, greeting, onOpenSource }: Props) {
 
       {/* Show typing dots only if assistant hasn't started content yet */}
       {isStreaming && lastMsg.content === "" && <TypingIndicator />}
+
+      {onClear && messages.length > 0 && (
+        <button type="button" className="clear-chat" onClick={onClear}>
+          Clear chat
+        </button>
+      )}
 
       <div ref={bottomRef} />
     </div>

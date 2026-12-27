@@ -24,9 +24,11 @@ from app.api.auth import Caller
 from app.graph.build import graph
 from app.graph.state import ChatContext, Source
 from app.retrieval.passages import Section, open_source
-from app.storage.conversations import MAX_SESSION_ID_LENGTH, was_cited
+from app.retrieval.profile import load_shared
+from app.retrieval.sources import sources_of_past_answer
+from app.storage.conversations import MAX_SESSION_ID_LENGTH, past_turns, was_cited
 from app.storage.db import owner_session
-from app.storage.owner_settings import load_owner_settings
+from app.storage.owner_settings import load_avatar, load_owner_settings
 from app.storage.profiles import owner_name
 
 logger = logging.getLogger(__name__)
@@ -148,6 +150,38 @@ async def stream(
     )
 
 
+@router.get("/history")
+async def history(
+    request: Request,
+    response: Response,
+    caller: Caller,
+    session_id: Annotated[str, Query(min_length=1, max_length=MAX_SESSION_ID_LENGTH)],
+) -> list[dict]:
+    """This conversation's last week, for a visitor who comes back to it."""
+    sessions, owner_id = request.app.state.sessions, caller.owner_id
+    turns = await past_turns(sessions, owner_id, session_id, caller.preview)
+    settings = await load_owner_settings(sessions, owner_id)
+    profile = await load_shared(sessions, owner_id, answer_logistics=settings.answer_logistics)
+    shown = []
+    for turn in turns:
+        sources = await sources_of_past_answer(
+            sessions, owner_id, turn.answer, turn.cited, profile
+        )
+        # An answer that claims nothing, such as "pick a time", has no label.
+        graded = turn.cited or turn.status != "SUPPORTED"
+        output = {"status": turn.status, "sources": sources, "unanswered": []}
+        shown.append(
+            {
+                "question": turn.question,
+                "answer": turn.answer,
+                "metadata": _metadata(output) if graded else None,
+                "sources": [_source(source) for source in sources],
+            }
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return shown
+
+
 @router.get("/sources/{source_id}")
 async def source(
     request: Request,
@@ -169,7 +203,7 @@ async def source(
 
 @router.get("/owner")
 async def owner(request: Request, caller: Caller) -> dict:
-    """What the widget shows: whose assistant it is, its colours, and where to book."""
+    """What the widget shows: whose assistant it is, how it looks, and where to book."""
     sessions = request.app.state.sessions
     async with owner_session(sessions, caller.owner_id) as session:
         name = await owner_name(session, caller.owner_id)
@@ -178,4 +212,5 @@ async def owner(request: Request, caller: Caller) -> dict:
         "name": name,
         "booking_url": settings.booking_url,
         "colors": settings.widget_colors,
+        "avatar": await load_avatar(sessions, caller.owner_id),
     }

@@ -1,9 +1,11 @@
 """What to show for the sources an answer cites. URLs only ever come from here."""
 
+import re
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.graph.state import Source
 from app.ingestion.parse.urls import find_links
 from app.retrieval.facts import full_title
 from app.retrieval.links import link_title
@@ -58,3 +60,28 @@ async def describe_sources(
         title = f"Their own answer: {entry.question}"
         found[entry.id] = [("answer", title, url) for url in urls or [None]]
     return found
+
+
+async def sources_of_past_answer(
+    sessions: async_sessionmaker[AsyncSession],
+    owner_id: uuid.UUID,
+    answer: str,
+    cited: tuple[uuid.UUID, ...],
+    profile: list,
+) -> list[Source]:
+    """The sources of a saved answer, as far as they are still approved and shared.
+
+    The cited IDs are saved in the order of their labels, so the two are matched
+    up. If they don't pair off, no sources are given rather than wrong ones.
+    """
+    labels = sorted({int(number) for number in re.findall(r"\[S(\d+)\]", answer)})
+    if len(labels) != len(cited):
+        return []
+    found = await describe_sources(sessions, owner_id, list(cited))
+    for item in profile:
+        found[item.id] = [("profile", f"Profile: {item.label}", item.url)]
+    return [
+        Source(f"S{number}", item_id, kind, title, url)
+        for number, item_id in zip(labels, cited)
+        for kind, title, url in found.get(item_id, [])
+    ]

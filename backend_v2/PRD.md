@@ -34,7 +34,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 6. Keep each owner's data isolated.
 
 ### Non-goals for v2.0
-- Public signup, billing and team accounts
+- Billing and team accounts
 - Letting the bot browse the web, send email or book meetings
 - Numeric candidate scores, or comparing candidates
 - Replacing v1 before v2 passes its evals
@@ -76,6 +76,9 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C41 | The owner can set the chat header's picture. The dashboard shrinks it to a 128 px PNG, which is the only thing the server accepts, and it is stored in the database. | 8, 14 |
+| C40 | A returning visitor sees the last 7 days of their chat, found by a random session ID kept in their browser, not by IP address. **Clear chat** starts another. | 8, 9 |
+| C39 | Anyone can create an account with email and password, unless `SIGNUP_ENABLED=false`. Each way of signing in is a provider behind one interface; only email and password exists. Replaces C28's "accounts created by us". Email checks and password reset are not built. | 9, 14 |
 | C38 | v1 is removed from this branch; its code stays in the history of `main`. This ends C1's "leave v1 working". | 10 |
 | C37 | The owner can set the widget's accent, background and text colours, as `#rrggbb` only. The widget derives the rest. | 14 |
 | C36 | Greetings, thanks and questions about the assistant get a fixed reply from code, with no search and no grounding label. They aren't saved or counted. | 6 |
@@ -547,6 +550,8 @@ Home shows the last 30 days: chats, questions, how many were answered, questions
 | `GET /api/v1/chat/owner` | Widget key | The owner's name, for the widget |
 | `GET`/`PUT /api/v1/booking` | Owner | The booking link |
 | `GET`/`PUT /api/v1/colors` | Owner | The widget's colours |
+| `GET /api/v1/chat/history` | Chat key | This session's last 7 days |
+| `GET`/`PUT /api/v1/avatar` | Owner | The chat picture |
 | `GET /api/v1/analytics` | Owner | The numbers above, by the owner's time zone |
 
 ### Similar entries
@@ -627,3 +632,6 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Small talk gets a fixed reply (C36) |
 | 2026-12-26 | Widget colours set from the dashboard (C37) |
 | 2026-12-26 | Removed v1 (C38) |
+| 2026-12-26 | Sign-up, and login providers (C39) |
+| 2026-12-26 | Visitors get their chat back (C40) |
+| 2026-12-26 | Custom chat picture (C41) |

@@ -12,6 +12,7 @@ afterEach(() => {
 
 test("a new key is made only after confirming, and shown in the embed code", async () => {
   const fake = server({
+    "GET /api/v1/avatar": [[200, { image: "" }]],
     "GET /api/v1/booking": [[200, { url: "" }]],
     "GET /api/v1/colors": [[200, { primary: "", background: "", text: "" }]],
     "POST /api/v1/chat-key": [[201, { chat_key: "taars_chat_madeup" }]],
@@ -22,7 +23,7 @@ test("a new key is made only after confirming, and shown in the embed code", asy
 
   await user.click(start());
   await user.click(screen.getByRole("button", { name: "Keep the current one" }));
-  expect(fake).toHaveBeenCalledTimes(2); // only the saved settings were asked for
+  expect(fake).toHaveBeenCalledTimes(3); // only the saved settings were asked for
   await user.click(start());
   await user.click(screen.getByRole("button", { name: "Yes, make a new key" }));
 

@@ -38,14 +38,19 @@ Don't overwrite a `.env` you already have.
 
 ### Create your account
 
+Once it is running, open http://localhost:5174 and click **Create an account**. Then make a
+chat key on the **Widget** screen for the embed code.
+
+Anyone who can reach the app can do this, and their use is billed to your OpenAI key. Set
+`SIGNUP_ENABLED=false` in `.env` before hosting it.
+
+From the terminal instead, which also gives an owner key for scripts:
+
 ```bash
 cd backend_v2
 uv run python -m app.create_owner "Your Name"       # prints owner_id and two keys, once only
 uv run python -m app.set_login OWNER_ID you@example.com   # asks for a password
 ```
-
-Save the keys somewhere safe. The **owner key** is secret. The **chat key** is public and
-goes in the widget; the dashboard can replace it.
 
 ## Run it
 

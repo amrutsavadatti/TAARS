@@ -23,6 +23,7 @@ import { RateLimitScreen } from "./components/RateLimitScreen";
 import { useSSE, type AnswerMetadata, type AnswerSource, type GatePayload } from "./hooks/useSSE";
 import {
   getSessionId,
+  newSessionId,
   getSavedEmail,
   getSavedName,
 } from "./hooks/useSession";
@@ -43,6 +44,28 @@ function nextId() {
   return `m${++msgCounter}`;
 }
 
+/** A saved turn, as backend_v2 sends it. */
+interface PastTurn {
+  question: string;
+  answer: string;
+  metadata: AnswerMetadata | null;
+  sources: AnswerSource[];
+}
+
+function toMessages({ question, answer, metadata, sources }: PastTurn): Message[] {
+  return [
+    { id: nextId(), role: "user", content: question },
+    {
+      id: nextId(),
+      role: "assistant",
+      content: answer,
+      status: metadata?.status,
+      evidence: metadata?.evidence,
+      sources,
+    },
+  ];
+}
+
 export function ChatWidget({
   config,
   onColors,
@@ -50,11 +73,12 @@ export function ChatWidget({
   config: WidgetConfig;
   onColors: (colors: WidgetColors | null) => void;
 }) {
-  const sessionId = useRef(getSessionId()).current;
+  const [sessionId, setSessionId] = useState(getSessionId);
 
   // The server's name wins. The embed code's is for a backend without it.
   const [ownerName, setOwnerName] = useState(config.ownerName);
   const [bookingUrl, setBookingUrl] = useState("");
+  const [avatar, setAvatar] = useState("");
   // They asked to meet, so the prompt shows now, whatever was skipped before.
   const [askedToBook, setAskedToBook] = useState(false);
   const greeting =
@@ -73,6 +97,8 @@ export function ChatWidget({
         if (owner.name) setOwnerName(owner.name);
         setBookingUrl(webUrl(owner.booking_url ?? null) ?? "");
         onColors(owner.colors ?? null);
+        // Only a picture sent as data, so nothing is fetched from elsewhere.
+        setAvatar(owner.avatar?.startsWith("data:image/") ? owner.avatar : "");
       })
       .catch(() => {});
   }, [config.baseUrl, config.apiKey, isOpen]);
@@ -90,6 +116,32 @@ export function ChatWidget({
 
   // Whether suggested questions are still visible (hide after first user message)
   const showSuggestions = messages.length === 0;
+
+  const [skippedAt, setSkippedAt] = useState(0);
+
+  // Coming back to a conversation: fetched once, when the chat is first opened.
+  const restored = useRef("");
+  useEffect(() => {
+    if (!isOpen || restored.current === sessionId) return;
+    restored.current = sessionId;
+    const query = new URLSearchParams({ session_id: sessionId, api_key: config.apiKey });
+    fetch(`${config.baseUrl}/api/v1/chat/history?${query}`)
+      .then((response) => (response.ok ? response.json() : []))
+      .then((turns: PastTurn[]) => {
+        // Before anything typed while this was on its way.
+        setMessages((prev) => [...turns.flatMap(toMessages), ...prev]);
+      })
+      .catch(() => {});
+  }, [config.baseUrl, config.apiKey, isOpen, sessionId]);
+
+  /** The old messages are left behind with the old session ID. */
+  function clearChat() {
+    setSessionId(newSessionId());
+    setMessages([]);
+    setOpenSource(null);
+    setAskedToBook(false);
+    setSkippedAt(0);
+  }
 
   // --- SSE hook ---
   const { state: sseState, send: sseSend } = useSSE({
@@ -166,7 +218,6 @@ export function ChatWidget({
 
   // An error message has no status, so it doesn't count as an answer.
   const answers = messages.filter((m) => m.status && !m.streaming).length;
-  const [skippedAt, setSkippedAt] = useState(0);
   const [booked, setBooked] = useState(false);
   const scheduled = !booked && isBookingDue(answers) && skippedAt !== answers;
   const offerBooking = !!bookingUrl && !isStreaming && (askedToBook || scheduled);
@@ -272,7 +323,7 @@ export function ChatWidget({
         <div className="panel" role="dialog" aria-label="Career assistant">
           {/* Header */}
           <div className="header">
-            <div className="header-avatar">🤖</div>
+            <div className="header-avatar">{avatar ? <img src={avatar} alt="" /> : "🤖"}</div>
             <div className="header-info">
               <div className="header-name">{ownerName}'s Assistant</div>
               <div className="header-status">
@@ -329,6 +380,7 @@ export function ChatWidget({
                 messages={messages}
                 greeting={greeting}
                 onOpenSource={setOpenSource}
+                onClear={isStreaming ? undefined : clearChat}
               />
 
               {/* Suggested questions (hidden after first message) */}
