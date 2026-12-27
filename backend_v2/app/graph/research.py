@@ -20,6 +20,7 @@ from app.graph.state import ChatContext, Evidence, Finding, QuestionPart
 from app.graph.tools import TOOLS, Found
 from app.keys import find_key
 from app.llm import create_llm
+from app.retrieval.pay import asks_about_pay
 from app.retrieval.profile import ProfileItem
 from app.storage.db import create_engine, create_session_factory
 from app.storage.models import OwnerAnswer
@@ -99,7 +100,8 @@ async def research_part(
         raise RuntimeError("Set the model's API key in backend_v2/.env to call it.")
     agent = create_agent(
         context.llm.chat,
-        TOOLS,
+        # Pay is only what they shared: the profile and their own answers (C33).
+        [] if asks_about_pay(part.text) else TOOLS,
         system_prompt=SYSTEM_PROMPT,
         context_schema=ChatContext,
         middleware=[

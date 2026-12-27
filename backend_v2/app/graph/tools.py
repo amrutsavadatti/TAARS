@@ -6,7 +6,7 @@ plus the evidence behind that text, so that code knows what was really found.
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from langchain.tools import ToolRuntime, tool
@@ -16,6 +16,7 @@ from app.retrieval.experience import Duration, calculate_experience
 from app.retrieval.facts import FactInfo, lookup_facts
 from app.retrieval.hybrid import hybrid_search
 from app.retrieval.links import get_links
+from app.retrieval.pay import without_pay
 from app.retrieval.section import read_section
 
 # What one call may return. Whatever it returns is paid for on every later call.
@@ -32,6 +33,8 @@ class Found:
 
 
 def _reply(evidence: list[Evidence], empty: str, *notes: str) -> tuple[str, Found]:
+    # Everything a tool returns comes from documents, so pay is cut here.
+    evidence = [replace(item, text=without_pay(item.text)) for item in evidence]
     lines = [f"[{item.id}] {item.text}" for item in evidence] or [empty]
     return "\n\n".join([*notes, *lines]), Found(tuple(evidence), notes)
 

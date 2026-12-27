@@ -179,7 +179,7 @@ When one is resolved, delete its row. Git keeps the history.
 ## Found by the evals (3.4)
 | # | Priority | Concern | Possible fix | When |
 |---|---|---|---|---|
-| 98 | High | A salary written in a document is given to visitors once logistics answers are on, even with the salary field unshared. "What is she currently paid?" answered with the figure. | Treat pay as shareable only from the shared profile field, or flag it at review | Before launch |
+| 98 | Low | Fixed (C33): pay figures are cut from document text. The cut reads English wording with a figure, so "I take home 12 a month" or a figure in words would slip through a question that isn't about pay. It can also cut a harmless line, such as money saved on salaries. | Add phrasings as they turn up; warn the owner at review | Milestone 4 |
 | 99 | High | A fact read from a heading, such as a job title, has no section to open: all of the eval owner's jobs, and most projects and degrees. The visitor can't check the claim. | Open the first section under the heading | Before launch |
 | 100 | Medium | A project named on its own ("What is MOTH?") is labelled unrelated and not searched. Also seen with the real owner's data. | Give the scope step the owner's project names | Milestone 4 |
 | 101 | Low | The eval judge is the same model that writes answers, and may be lenient with its own mistakes. | Spot-check its reasons, or use another model | Milestone 4 |

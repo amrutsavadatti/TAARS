@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.retrieval.pay import without_pay
 from app.retrieval.profile import load_shared
 from app.retrieval.section import read_section
 from app.storage.db import owner_session
@@ -71,4 +72,5 @@ async def open_source(
     if not chunks:
         return None
     title = next(c.context for c in chunks if c.id == chunk_id)
-    return Section(title, tuple(Passage(c.content, c.id == chunk_id) for c in chunks))
+    passages = tuple(Passage(without_pay(c.content), c.id == chunk_id) for c in chunks)
+    return Section(title, passages)

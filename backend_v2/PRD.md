@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C33 | A pay figure reaches a visitor only from the shared salary field or the owner's own answers. It is cut from document text, and a pay question searches no documents. | 6 |
 | C32 | The owner's name is kept once, on their account. The profile edits it, it is always shown, and the widget reads it from the server. | 14 |
 | C31 | No long forms: each screen shows one short section, step or item at a time | 14 |
 
@@ -612,3 +613,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-27 | Similar entries can be combined into one, and taken apart again (section 14) |
 | 2026-12-27 | Visitor analytics on the Home page (section 14) |
 | 2026-12-27 | One source for the owner's name (C32) |
+| 2026-12-26 | Pay figures in documents are never given to visitors (C33), after the evals showed a leak |
