@@ -44,7 +44,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (account: Account) => void 
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
     </main>
   );

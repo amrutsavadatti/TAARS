@@ -61,7 +61,7 @@ export function WidgetScreen({ ownerName }: { ownerName: string }) {
           <button onClick={() => setConfirming(false)}>Keep the current one</button>
         </div>
       ) : (
-        <button disabled={busy} onClick={() => setConfirming(true)}>
+        <button className="primary" disabled={busy} onClick={() => setConfirming(true)}>
           Make a new key and show the code
         </button>
       )}

@@ -15,6 +15,7 @@ type State =
 
 const TABS = ["Profile", "Documents", "Answers", "Widget"] as const;
 type Tab = (typeof TABS)[number];
+const ICONS: Record<Tab, string> = { Profile: "👤", Documents: "📄", Answers: "💬", Widget: "🧩" };
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -66,8 +67,9 @@ export function App() {
   return (
     <>
       <ChatPreview ownerName={state.account.name} />
-      <header>
-        <strong>TAARS</strong>
+      <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">TAARS</div>
         <nav>
           {TABS.map((name) => (
             <button
@@ -79,14 +81,17 @@ export function App() {
                 setOpened((seen) => (seen.includes(name) ? seen : [...seen, name]));
               }}
             >
+              <span aria-hidden="true">{ICONS[name]}</span>
               {name}
             </button>
           ))}
         </nav>
-        <span>{state.account.name}</span>
-        <button onClick={() => void signOut()}>Sign out</button>
-      </header>
-      <main>
+        <div className="account">
+          <span>{state.account.name}</span>
+          <button onClick={() => void signOut()}>Sign out</button>
+        </div>
+      </aside>
+      <main className="page">
         {signOutError && <p role="alert">{signOutError}</p>}
         {/* Hidden, not removed, so unsaved work survives a look at another tab. */}
         <div hidden={tab !== "Profile"}>
@@ -108,6 +113,7 @@ export function App() {
           </div>
         )}
       </main>
+      </div>
     </>
   );
 }

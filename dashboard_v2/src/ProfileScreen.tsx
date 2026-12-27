@@ -113,7 +113,7 @@ export function ProfileScreen() {
           ))}
         </fieldset>
         <div className="save">
-          <button disabled={saving || !changed}>{saving ? "Saving…" : "Save"}</button>
+          <button className="primary" disabled={saving || !changed}>{saving ? "Saving…" : "Save"}</button>
           {message?.kind === "saved" && <span role="status">Saved.</span>}
           {message?.kind === "error" && <p role="alert">{message.text}</p>}
           {changed && !message && <span>Unsaved changes</span>}

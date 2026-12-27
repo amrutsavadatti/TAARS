@@ -99,7 +99,7 @@ export function EditableItem(props: {
           })}
           <div className="actions">
             <button type="button" onClick={() => (setForm(null), setError(""))}>Cancel</button>
-            <button disabled={busy}>Save correction</button>
+            <button className="primary" disabled={busy}>Save correction</button>
           </div>
         </form>
       ) : (

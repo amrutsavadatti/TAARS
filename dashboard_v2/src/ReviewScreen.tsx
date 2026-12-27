@@ -67,7 +67,7 @@ export function ReviewScreen({ id, onBack }: { id: string; onBack: () => void })
       ) : (
         <p>
           Nothing here is used until you approve it.{" "}
-          <button disabled={approving} onClick={() => void approve()}>
+          <button className="primary" disabled={approving} onClick={() => void approve()}>
             {approving ? "Approving…" : "Approve"}
           </button>
         </p>

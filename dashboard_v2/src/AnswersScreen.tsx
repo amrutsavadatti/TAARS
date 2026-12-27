@@ -107,7 +107,7 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
           {(draft.id || draft.gapId) && (
             <button type="button" onClick={() => write(EMPTY)}>Cancel</button>
           )}
-          <button disabled={busy}>{draft.id ? "Save change" : "Save answer"}</button>
+          <button className="primary" disabled={busy}>{draft.id ? "Save change" : "Save answer"}</button>
         </div>
       </form>
       {error && <p role="alert">{error}</p>}
