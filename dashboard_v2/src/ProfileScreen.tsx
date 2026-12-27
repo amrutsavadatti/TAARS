@@ -47,7 +47,16 @@ export function ProfileScreen() {
   }
 
   function editField(key: string, change: Partial<Field>) {
-    const fields = profile!.fields.map((f) => (f.key === key ? { ...f, ...change } : f));
+    const fields = profile!.fields.map((f) => {
+      if (f.key !== key) return f;
+      const next = { ...f, ...change };
+      // Filling a field in shares it, and emptying it stops that. Editing text
+      // that is already there leaves the owner's choice alone.
+      if (change.value !== undefined && !f.value.trim() !== !next.value.trim()) {
+        next.share = !!next.value.trim();
+      }
+      return next;
+    });
     edit({ ...profile!, fields });
   }
 

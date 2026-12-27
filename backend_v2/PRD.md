@@ -492,7 +492,7 @@ One React app where an owner sets up everything their widget answers from. Visit
 - The app is served from the same address as the API (a proxy in development), so cross-origin rules don't change.
 
 ### Profile and questionnaire
-Stored as fields, not as a document. Each field has a share switch, off by default.
+Stored as fields, not as a document. Each field has a share switch. In the app, filling in an empty field switches it on, and the owner can switch it off. An empty field is not shared, and the API shares nothing unless asked.
 
 | Group | Fields |
 |---|---|
@@ -569,3 +569,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Traces can go to a LangSmith agent; the owner uses the agent `taars` (section 11) |
 | 2026-12-26 | Added the owner app: dashboard, simple login, questionnaire and owner's answers (C27 to C29, section 14). Login and the gap report move forward |
 | 2026-12-26 | The owner app includes a preview of the real chat widget (section 14) |
+| 2026-12-26 | Filling in a profile field shares it by default in the app (section 14) |

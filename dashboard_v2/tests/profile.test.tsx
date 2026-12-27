@@ -54,8 +54,8 @@ test("saved answers and switches are still there after a reload", async () => {
   render(<ProfileScreen />);
 
   await user.type(await screen.findByLabelText("Headline"), "Made-up engineer");
-  await user.click(screen.getByLabelText("Share Headline"));
   await user.type(screen.getByLabelText("Notice period"), "Two weeks");
+  await user.click(screen.getByLabelText("Share Notice period")); // kept private
   await user.click(screen.getByLabelText(/Answer questions about salary/));
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect((await screen.findByRole("status")).textContent).toBe("Saved.");
@@ -76,7 +76,7 @@ test("a shared logistics field says when it still won't be told", async () => {
   const user = userEvent.setup();
   render(<ProfileScreen />);
 
-  await user.click(await screen.findByLabelText("Share Notice period"));
+  await user.type(await screen.findByLabelText("Notice period"), "Two weeks");
   expect(screen.getByText(/not told until/)).toBeTruthy();
   await user.click(screen.getByLabelText(/Answer questions about salary/));
 
@@ -102,4 +102,26 @@ test("no form is offered if the saved answers couldn't be loaded", async () => {
 
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("filling a field in shares it, until the owner switches it off", async () => {
+  storingServer();
+  const user = userEvent.setup();
+  render(<ProfileScreen />);
+  const box = () => screen.getByLabelText("Headline");
+  const shared = () => (screen.getByLabelText("Share Headline") as HTMLInputElement).checked;
+  await screen.findByLabelText("Headline");
+  expect(shared()).toBe(false);
+
+  await user.type(box(), "Made-up");
+  expect(shared()).toBe(true);
+  await user.click(screen.getByLabelText("Share Headline"));
+  await user.type(box(), " engineer");
+  expect(shared()).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("status");
+  await user.type(box(), "!");
+  expect(shared()).toBe(false);
+  await user.clear(box());
+  expect(shared()).toBe(false);
 });
