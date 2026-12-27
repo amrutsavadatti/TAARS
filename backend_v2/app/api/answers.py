@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from app.api.auth import OwnerId
 from app.storage.db import owner_session
+from app.storage.gaps import close_gap
 from app.storage.models import OwnerAnswer
 from app.storage.owner_answers import indexed_text
 
@@ -38,6 +39,8 @@ class _Text(BaseModel):
 class AnswerIn(_Text):
     question: str = Field(min_length=1, max_length=1000)
     answer: str = Field(min_length=1, max_length=4000)
+    # The unanswered question this is for, which then leaves that list.
+    gap_id: uuid.UUID | None = None
 
 
 class AnswerChange(_Text):
@@ -98,7 +101,12 @@ async def add_answer(request: Request, body: AnswerIn, owner_id: OwnerId) -> Ans
     # Embedded before saving, so no transaction is open while waiting.
     vector = await _embed(request, body.question, body.answer)
     async with owner_session(sessions, owner_id) as session:
-        row = OwnerAnswer(owner_id=owner_id, embedding=vector, **body.model_dump())
+        # A gap that is already gone is no reason to lose what was written.
+        if body.gap_id:
+            await close_gap(session, owner_id, body.gap_id)
+        row = OwnerAnswer(
+            owner_id=owner_id, embedding=vector, question=body.question, answer=body.answer
+        )
         session.add(row)
         await session.flush()
         await session.refresh(row)

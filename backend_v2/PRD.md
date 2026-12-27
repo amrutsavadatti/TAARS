@@ -533,7 +533,7 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | `POST /api/v1/login`, `POST /api/v1/logout`, `GET /api/v1/me` | Email and password, then cookie | Sign in and out |
 | `GET`, `PUT /api/v1/profile` | Owner | Questionnaire and share switches |
 | `GET`, `POST /api/v1/answers`, `PATCH`, `DELETE /api/v1/answers/{id}` | Owner | Owner's answers |
-| `GET /api/v1/gaps`, `DELETE /api/v1/gaps/{id}` | Owner | Unanswered questions; dismiss one |
+| `GET /api/v1/gaps`, `DELETE /api/v1/gaps/{id}` | Owner | Unanswered questions, grouped by wording; dismiss one. `POST /api/v1/answers` with its `gap_id` answers it |
 | `POST /api/v1/chat-key` | Owner | Replace the chat key |
 
 ---
