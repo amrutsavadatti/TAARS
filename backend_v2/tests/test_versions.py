@@ -13,7 +13,7 @@ from app.storage.db import create_session_factory, owner_session
 from app.storage.live import live_chunks
 from app.storage.models import Document
 from tests.conftest import APP_URL, key, make_owner
-from tests.test_jobs import admin, wait_for_status
+from tests.test_jobs import admin, press_process, wait_for_status
 
 OLD = b"# Parcel Tracker\n\nThe old description."
 NEW = b"# Parcel Tracker\n\nThe new description."
@@ -25,7 +25,6 @@ def client(migrated_db, monkeypatch, tmp_path):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     monkeypatch.setattr(main.settings, "upload_dir", tmp_path)
     monkeypatch.setattr(main.settings, "ingestion_mode", "embedded")
-    monkeypatch.setattr(main.settings, "ingestion_poll_seconds", 0.01)
     with TestClient(main.app) as client:
         yield client
 
@@ -36,7 +35,9 @@ def owner(migrated_db):
 
 
 def send(client, owner, path, data):
-    return client.post(path, headers=key(owner), files={"file": ("p.md", data)})
+    response = client.post(path, headers=key(owner), files={"file": ("p.md", data)})
+    press_process(client, owner)
+    return response
 
 
 def processed(client, owner, response) -> str:

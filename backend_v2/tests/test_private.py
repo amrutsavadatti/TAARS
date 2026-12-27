@@ -108,7 +108,6 @@ def client(migrated_db, monkeypatch, tmp_path):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     monkeypatch.setattr(main.settings, "upload_dir", tmp_path)
     monkeypatch.setattr(main.settings, "ingestion_mode", "embedded")
-    monkeypatch.setattr(main.settings, "ingestion_poll_seconds", 0.01)
     with TestClient(main.app) as client:
         client.embedder = embedder
         yield client

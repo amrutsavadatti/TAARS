@@ -72,7 +72,7 @@ npm run dev
 
 Open http://localhost:5174 and sign in.
 
-- Run **one** API process: it also processes uploads.
+- Run **one** API process: it also processes uploads, when you ask it to.
 - To trace chats once, without editing `.env`: put `TRACE_CHAT=true` before `uv run uvicorn`.
 - Restart the API after changing Python code or `.env`, or add `--reload`.
 - After changing widget code: `npm run widget` in `dashboard_v2`, then reload the page.
@@ -84,7 +84,8 @@ Open http://localhost:5174 and sign in.
 ## Use it
 
 1. **Profile:** fill in what you're happy to share.
-2. **Documents:** upload a resume or project write-up (PDF, Word, Markdown or text, up to 10 MB).
+2. **Documents:** upload a resume or project write-up (PDF, Word, Markdown or text, up to 10 MB),
+   then press **Process uploads**. Nothing is read until you do.
 3. **Review** each document and **approve** it. Nothing reaches visitors before this.
 4. Try the chat in the corner of the dashboard. Your own questions aren't counted.
 5. **Widget:** set the colours and booking link, and copy the embed code.
@@ -124,7 +125,7 @@ Evals call the real models and cost a little. They use a made-up owner; see
 |---|---|
 | Connection refused on 5433 | Start Docker, then `docker compose up -d --wait` |
 | "relation does not exist" or "column does not exist" | `uv run alembic upgrade head` |
-| Upload stays queued or fails | Is the API running? Read its terminal for the error |
+| Upload stays queued or fails | Press **Process uploads**. If it fails, read the API's terminal |
 | "Set the model's API key" | `OPENAI_API_KEY` in `backend_v2/.env`, then restart the API |
 | Too many failed sign-ins | `LOGIN_THROTTLE=false` in `.env` (local only), then restart |
 | Forgot your password | Run `app.set_login` again with the same owner ID |

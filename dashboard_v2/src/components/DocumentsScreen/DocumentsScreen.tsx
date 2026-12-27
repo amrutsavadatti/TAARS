@@ -1,5 +1,11 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
-import { deleteDocument, type Document, listDocuments, uploadDocument } from "../../api/documents";
+import {
+  deleteDocument,
+  type Document,
+  listDocuments,
+  processDocuments,
+  uploadDocument,
+} from "../../api/documents";
 import type { Destination } from "../HomeScreen/HomeScreen";
 import { ReviewScreen } from "../ReviewScreen/ReviewScreen";
 import { SimilarEntries } from "../SimilarEntries/SimilarEntries";
@@ -7,8 +13,10 @@ import { SimilarEntries } from "../SimilarEntries/SimilarEntries";
 // The API also takes Markdown and text. The app offers those later (PRD section 14).
 const ACCEPTED = [".pdf", ".docx"];
 
-function stage(document: Document): string {
-  if (document.status === "queued") return "Waiting to start…";
+function stage(document: Document, started: boolean): string {
+  if (document.status === "queued") {
+    return started ? "Waiting to start…" : "Uploaded. Press Process to read it.";
+  }
   if (document.status === "running") return "Reading and indexing…";
   if (document.status === "failed") return `Failed: ${document.error ?? "unknown reason"}`;
   return document.approved_at ? "Approved" : "Ready to review";
@@ -32,6 +40,7 @@ export function DocumentsScreen(props: {
   const [reviewing, setReviewing] = useState("");
   const [settling, setSettling] = useState(false);
   const [wantsSettle, setWantsSettle] = useState(false);
+  const [started, setStarted] = useState(false); // Process was pressed, and isn't finished
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -57,13 +66,16 @@ export function DocumentsScreen(props: {
     onArrived?.();
   }, [destination, onArrived]);
 
-  // Ask again for as long as something is still being processed. Each reply, or
-  // failure, sets state, which schedules the next one.
+  // Ask again only while files are being read: a file that is just waiting would
+  // keep the server busy for nothing. Each reply, or failure, sets state, which
+  // schedules the next one.
   useEffect(() => {
-    if (!documents?.some(isPending)) return;
+    const pending = documents?.some(isPending);
+    if (started && documents && !pending) setStarted(false);
+    if (!documents?.some((d) => d.status === "running") && !(started && pending)) return;
     const timer = setTimeout(() => void refresh(), pollMs);
     return () => clearTimeout(timer);
-  }, [documents, listError, pollMs, refresh]);
+  }, [documents, listError, pollMs, refresh, started]);
 
   async function upload(event: ChangeEvent<HTMLInputElement>, replaces?: string) {
     const input = event.target;
@@ -84,6 +96,18 @@ export function DocumentsScreen(props: {
       setError((failure as Error).message);
     } finally {
       setUploading("");
+    }
+    await refresh();
+  }
+
+  async function process() {
+    setError("");
+    setNotice("");
+    try {
+      await processDocuments();
+      setStarted(true);
+    } catch (failure) {
+      setError((failure as Error).message);
     }
     await refresh();
   }
@@ -145,6 +169,12 @@ export function DocumentsScreen(props: {
           </p>
         )}
 
+        {!started && documents?.some(isPending) && (
+          <button className="primary" onClick={() => void process()}>
+            Process uploads
+          </button>
+        )}
+
         {!documents && !listError && <p>Loading…</p>}
         {documents?.length === 0 && <p>Nothing uploaded yet.</p>}
       </div>
@@ -154,7 +184,7 @@ export function DocumentsScreen(props: {
             <div>
               <strong>{document.filename}</strong>
               {document.version > 1 && ` (version ${document.version})`}
-              <div>{stage(document)}</div>
+              <div>{stage(document, started)}</div>
               {document.replaces_id && (
                 <div>A new version. The old one stays live until you approve this.</div>
               )}

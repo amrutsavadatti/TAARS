@@ -63,14 +63,19 @@ async def complete(sessions: Sessions, job: Job) -> None:
 
 async def fail(
     sessions: Sessions, job: Job, reason: str, *, permanent: bool, retry_seconds: float
-) -> None:
-    """Queue another attempt, or mark the job failed if there is no point."""
+) -> float:
+    """Queue another attempt, or mark the job failed if there is no point.
+
+    Returns the seconds until the next attempt, or 0 if there won't be one.
+    """
     if permanent or job.attempts >= MAX_ATTEMPTS:
         await _finish(sessions, job, status="failed", error=reason)
+        return 0
     else:
         # Wait longer after each attempt, in case the cause is temporary.
         delay = timedelta(seconds=retry_seconds * job.attempts)
         await _finish(sessions, job, status="queued", error=None, run_after=func.now() + delay)
+        return delay.total_seconds()
 
 
 async def _finish(sessions: Sessions, job: Job, **values) -> None:

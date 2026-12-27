@@ -91,7 +91,7 @@ def processor(*errors):
 
 def drain(process, retry_seconds=0) -> None:
     async def scenario(sessions):
-        while await runner.run_next(sessions, process, retry_seconds):
+        while await runner.run_next(sessions, process, retry_seconds) is not None:
             pass
 
     run(scenario)
@@ -194,7 +194,7 @@ def test_a_job_locked_by_someone_else_is_skipped(owner):
     assert job.document_id == second
 
 
-def test_the_loop_recovers_from_a_database_error(owner, monkeypatch):
+def test_after_a_database_error_it_works_again_when_next_asked(owner, monkeypatch):
     document_id = add_job(owner)
     complete = queue.complete
     calls = []
@@ -208,10 +208,15 @@ def test_the_loop_recovers_from_a_database_error(owner, monkeypatch):
     monkeypatch.setattr(queue, "complete", lose_the_first_result)
 
     async def scenario(sessions):
+        asked = asyncio.Event()
         loop = asyncio.create_task(
-            runner.run_forever(sessions, processor(), poll_seconds=0.01, retry_seconds=0)
+            runner.run_when_asked(sessions, processor(), asked, retry_seconds=0)
         )
         async with asyncio.timeout(5):
+            asked.set()
+            while not calls:
+                await asyncio.sleep(0.01)
+            asked.set()
             while job_row(document_id)[0] != "done":
                 await asyncio.sleep(0.01)
         loop.cancel()
@@ -219,6 +224,18 @@ def test_the_loop_recovers_from_a_database_error(owner, monkeypatch):
     run(scenario)
 
     assert job_row(document_id) == ("done", 2, None)
+
+
+def test_one_request_also_sees_the_retries_through(owner):
+    document_id = add_job(owner)
+    process = processor(RuntimeError("busy"), RuntimeError("busy"))
+
+    async def scenario(sessions):
+        await runner.drain(sessions, process, 0.05)
+
+    run(scenario)
+
+    assert job_row(document_id) == ("done", 3, None)
 
 
 @pytest.mark.parametrize("function", ["claim_next_job()", "requeue_interrupted_jobs(integer)"])
@@ -238,7 +255,6 @@ def embedded_app(owner, monkeypatch, tmp_path):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     monkeypatch.setattr(main.settings, "upload_dir", tmp_path)
     monkeypatch.setattr(main.settings, "ingestion_mode", "embedded")
-    monkeypatch.setattr(main.settings, "ingestion_poll_seconds", 0.01)
 
 
 def upload(client, owner) -> str:
@@ -247,7 +263,13 @@ def upload(client, owner) -> str:
         headers={"X-API-Key": owner.owner_key},
         files={"file": ("notes.md", b"Made-up notes.")},
     )
+    press_process(client, owner)
     return response.json()["id"]
+
+
+def press_process(client, owner) -> None:
+    response = client.post("/api/v1/documents/process", headers={"X-API-Key": owner.owner_key})
+    assert response.status_code == 202
 
 
 def wait_for_status(client, owner, document_id, status) -> dict:
@@ -291,6 +313,7 @@ def test_a_job_survives_a_restart(embedded_app, owner, monkeypatch):
     assert job_row(document_id) == ("running", 1, None)
 
     with TestClient(main.app) as client:
+        press_process(client, owner)
         wait_for_status(client, owner, document_id, "done")
 
     assert job_row(document_id) == ("done", 2, None)
@@ -313,6 +336,7 @@ def test_a_file_without_text_fails_with_a_reason(embedded_app, owner):
             files={"file": ("empty.md", b"<!-- nothing to see -->")},
         )
 
+        press_process(client, owner)
         body = wait_for_status(client, owner, response.json()["id"], "failed")
 
     assert body["error"] == "No text was found in this file."
@@ -340,11 +364,13 @@ def test_facts_and_links_are_saved_and_a_rerun_does_not_duplicate_them(
             headers={"X-API-Key": owner.owner_key},
             files={"file": ("p.md", b"# Parcel Tracker\n\n[Code](https://example.com/code)")},
         )
+        press_process(client, owner)
         wait_for_status(client, owner, response.json()["id"], "done")
         expected = [("Parcel Tracker", "Parcel Tracker", "https://example.com/code")]
         assert rows() == expected
 
         admin("UPDATE ingestion_jobs SET status = 'queued'")
+        press_process(client, owner)
         wait_for_status(client, owner, response.json()["id"], "done")
 
     assert rows() == expected
@@ -365,6 +391,7 @@ def test_chunks_are_stored_and_a_rerun_does_not_duplicate_them(embedded_app, own
             headers={"X-API-Key": owner.owner_key},
             files={"file": ("n.md", b"# Ideas\n\nTry a queue.\n\n# Chores\n\nDentist.")},
         )
+        press_process(client, owner)
         wait_for_status(client, owner, response.json()["id"], "done")
         # "queues" finds "queue", so the keyword index uses English word forms.
         expected = [
@@ -374,6 +401,19 @@ def test_chunks_are_stored_and_a_rerun_does_not_duplicate_them(embedded_app, own
         assert [tuple(row) for row in rows()] == expected
 
         admin("UPDATE ingestion_jobs SET status = 'queued'")
+        press_process(client, owner)
         wait_for_status(client, owner, response.json()["id"], "done")
 
     assert [tuple(row) for row in rows()] == expected
+
+
+def test_nothing_is_processed_until_asked(embedded_app, owner):
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/v1/documents",
+            headers={"X-API-Key": owner.owner_key},
+            files={"file": ("notes.md", b"Made-up notes.")},
+        )
+        time.sleep(0.2)
+
+        assert job_row(response.json()["id"]) == ("queued", 0, None)

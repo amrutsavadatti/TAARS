@@ -210,6 +210,12 @@ async def upload_new_version(
     return await _store(request, response, owner_id, filename, data, replaces=current)
 
 
+@router.post("/process", status_code=202)
+async def process_uploads(request: Request, owner_id: OwnerId) -> None:
+    """Start reading whatever is waiting. Nothing is processed until this is asked."""
+    request.app.state.process_uploads.set()
+
+
 @router.get("")
 async def list_documents(request: Request, owner_id: OwnerId) -> list[DocumentOut]:
     async with owner_session(request.app.state.sessions, owner_id) as session:

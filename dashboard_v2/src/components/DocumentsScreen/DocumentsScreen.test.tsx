@@ -39,15 +39,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("an upload shows its progress until it is ready to review", async () => {
+test("an upload waits for Process, then shows its progress until ready", async () => {
   const fake = documentServer(
-    [[], [doc("queued")], [doc("running")], [doc("done")]],
+    [[], [doc("queued")], [doc("queued")], [doc("running")], [doc("done")]],
     [201, { ...doc("queued"), duplicate: false }],
   );
   render(<DocumentsScreen pollMs={20} />);
   await screen.findByText("Nothing uploaded yet.");
 
   await userEvent.upload(chooser(), pdf());
+
+  expect(await screen.findByText("Uploaded. Press Process to read it.")).toBeTruthy();
+  // A file that is only waiting isn't asked about, so the server can rest.
+  const uploaded = fake.mock.calls.length;
+  await new Promise((done) => setTimeout(done, 80));
+  expect(fake.mock.calls.length).toBe(uploaded);
+
+  await userEvent.click(screen.getByRole("button", { name: "Process uploads" }));
 
   expect(await screen.findByText("Waiting to start…")).toBeTruthy();
   expect(await screen.findByText("Reading and indexing…")).toBeTruthy();

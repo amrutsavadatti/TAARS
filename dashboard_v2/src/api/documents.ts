@@ -15,6 +15,9 @@ export interface Document {
 
 export const listDocuments = () => request<Document[]>("GET", "/documents");
 
+/** Starts reading whatever is waiting. Uploads stay queued until then. */
+export const processDocuments = () => request<unknown>("POST", "/documents/process");
+
 /** With `replaces`, the file is a new version of that document. */
 export function uploadDocument(file: File, replaces?: string) {
   const form = new FormData();

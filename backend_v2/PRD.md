@@ -76,6 +76,7 @@ Owners upload unstructured material. TAARS turns it into a reviewed knowledge ba
 | C28 | Login is email and password for now, with accounts created by us. OAuth comes before going public. | 9, 14 |
 | C29 | The questionnaire collects pronouns but not gender or identity | 6, 14 |
 | C30 | The dashboard follows Notion's style, with a sidebar, built with Tailwind | 14 |
+| C42 | Uploads are processed only when the owner presses **Process uploads**. The API doesn't poll the queue, so an idle server and database do no work. | 3, 4, 12 |
 | C41 | The owner can set the chat header's picture. The dashboard shrinks it to a 128 px PNG, which is the only thing the server accepts, and it is stored in the database. | 8, 14 |
 | C40 | A returning visitor sees the last 7 days of their chat, found by a random session ID kept in their browser, not by IP address. **Clear chat** starts another. | 8, 9 |
 | C39 | Anyone can create an account with email and password, unless `SIGNUP_ENABLED=false`. Each way of signing in is a provider behind one interface; only email and password exists. Replaces C28's "accounts created by us". Email checks and password reset are not built. | 9, 14 |
@@ -149,7 +150,7 @@ Ingestion has three layers, so adding workers never touches the processing steps
 |---|---|---|
 | `pipeline.py` | `process_document(job)` runs the steps in order. Knows nothing about queues or processes. | No |
 | `queue.py` | `enqueue`, `claim_next`, `complete`, `fail`. The only code that touches `ingestion_jobs`. | Gains leases and limits |
-| `runner.py` | `run_forever()`: claim a job, process it, repeat | Same loop, started differently |
+| `runner.py` | `run_when_asked()`: when asked, claim jobs and process them until none are left | Same loop, started differently |
 
 `INGESTION_MODE` controls who starts the loop:
 - **`embedded` (now):** the API starts one loop at startup and stops it at shutdown. Nothing extra to run.
@@ -552,6 +553,7 @@ Home shows the last 30 days: chats, questions, how many were answered, questions
 | `GET`/`PUT /api/v1/colors` | Owner | The widget's colours |
 | `GET /api/v1/chat/history` | Chat key | This session's last 7 days |
 | `GET`/`PUT /api/v1/avatar` | Owner | The chat picture |
+| `POST /api/v1/documents/process` | Owner | Process the waiting uploads |
 | `GET /api/v1/analytics` | Owner | The numbers above, by the owner's time zone |
 
 ### Similar entries
@@ -635,3 +637,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-26 | Sign-up, and login providers (C39) |
 | 2026-12-26 | Visitors get their chat back (C40) |
 | 2026-12-26 | Custom chat picture (C41) |
+| 2026-12-27 | Uploads are processed on request, not by polling (C42) |

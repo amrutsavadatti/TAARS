@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app import main
 from tests.conftest import APP_URL, key, make_owner
 from tests.fakes import FakeLLM
-from tests.test_jobs import admin, wait_for_status
+from tests.test_jobs import admin, press_process, wait_for_status
 
 DOCUMENT = b"# Parcel Tracker\n\n[Code](https://example.com/code)\n"
 REPLY = json.dumps({"facts": [{"kind": "project", "title": "Parcel Tracker", "source_block": 0}]})
@@ -35,7 +35,6 @@ def llm(migrated_db, monkeypatch, tmp_path):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     monkeypatch.setattr(main.settings, "upload_dir", tmp_path)
     monkeypatch.setattr(main.settings, "ingestion_mode", "embedded")
-    monkeypatch.setattr(main.settings, "ingestion_poll_seconds", 0.01)
     monkeypatch.setattr(main, "create_llm", lambda settings: llm)
     return llm
 
@@ -52,7 +51,9 @@ def owner(llm):
 
 
 def upload(client, owner, data=DOCUMENT):
-    return client.post("/api/v1/documents", headers=key(owner), files={"file": ("p.md", data)})
+    response = client.post("/api/v1/documents", headers=key(owner), files={"file": ("p.md", data)})
+    press_process(client, owner)
+    return response
 
 
 def delete(client, owner, document_id):

@@ -40,6 +40,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.rate_limiter = rate_limit.RateLimiter(valkey, settings.chat_daily_limit)
 
     job_loop = None
+    # Set by the Process button. The job loop waits for it.
+    app.state.process_uploads = asyncio.Event()
     if settings.ingestion_mode == "embedded":
 
         async def process(job: Job) -> None:
@@ -48,10 +50,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
 
         job_loop = asyncio.create_task(
-            runner.run_forever(
+            runner.run_when_asked(
                 app.state.sessions,
                 process,
-                poll_seconds=settings.ingestion_poll_seconds,
+                app.state.process_uploads,
                 retry_seconds=settings.ingestion_retry_seconds,
             )
         )

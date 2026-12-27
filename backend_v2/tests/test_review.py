@@ -14,7 +14,7 @@ from app.storage.db import create_session_factory, owner_session
 from app.storage.live import live_chunks, live_facts, live_links
 from tests.conftest import ADMIN_URL, APP_URL, make_owner
 from tests.fakes import FakeEmbedder, FakeLLM
-from tests.test_jobs import admin, wait_for_status
+from tests.test_jobs import admin, press_process, wait_for_status
 
 DOCUMENT = b"""# Parcel Tracker
 
@@ -41,6 +41,7 @@ class Review:
             "/api/v1/documents", headers=self.headers, files={"file": ("p.md", DOCUMENT)}
         )
         self.id = response.json()["id"]
+        press_process(client, owner)
         wait_for_status(client, owner, self.id, "done")
 
     def get(self) -> dict:
@@ -83,7 +84,6 @@ def review(migrated_db, monkeypatch, tmp_path):
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
     monkeypatch.setattr(main.settings, "upload_dir", tmp_path)
     monkeypatch.setattr(main.settings, "ingestion_mode", "embedded")
-    monkeypatch.setattr(main.settings, "ingestion_poll_seconds", 0.01)
     monkeypatch.setattr(main, "create_embedder", lambda settings: embedder)
     monkeypatch.setattr(
         main, "create_llm", lambda settings: FakeLLM("project", json.dumps({"facts": FACTS}))
@@ -140,6 +140,7 @@ def test_processing_again_withdraws_the_approval(review):
     review.approve()
 
     admin("UPDATE ingestion_jobs SET status = 'queued'")
+    press_process(review.client, review.owner)
     wait_for_status(review.client, review.owner, review.id, "done")
 
     assert review.get()["approved_at"] is None

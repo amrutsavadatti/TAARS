@@ -1,6 +1,7 @@
-"""The loop that works through the queue, one job at a time.
+"""Works through the queue, one job at a time, when the owner asks for it.
 
-It must be the only one running: it treats any job marked running as abandoned.
+Nothing checks the database while it waits, so an idle server does no work. It
+must be the only runner: it treats any job marked running as abandoned.
 """
 
 import asyncio
@@ -16,11 +17,11 @@ logger = logging.getLogger(__name__)
 Process = Callable[[Job], Awaitable[None]]
 
 
-async def run_next(sessions: queue.Sessions, process: Process, retry_seconds: float) -> bool:
-    """Process one job. Returns False if none was ready."""
+async def run_next(sessions: queue.Sessions, process: Process, retry_seconds: float) -> float | None:
+    """Process one job. None if none was ready, else how long until it is tried again."""
     job = await queue.claim_next(sessions)
     if job is None:
-        return False
+        return None
 
     try:
         await process(job)
@@ -29,28 +30,33 @@ async def run_next(sessions: queue.Sessions, process: Process, retry_seconds: fl
         permanent = isinstance(error, PermanentError)
         # Other errors may hold internal details, so the owner gets a plain message.
         reason = str(error) if permanent else "Processing failed unexpectedly."
-        await queue.fail(
+        return await queue.fail(
             sessions, job, reason, permanent=permanent, retry_seconds=retry_seconds
         )
-    else:
-        await queue.complete(sessions, job)
-    return True
+    await queue.complete(sessions, job)
+    return 0
 
 
-async def run_forever(
-    sessions: queue.Sessions, process: Process, *, poll_seconds: float, retry_seconds: float
-) -> None:
-    # True at startup, and again after an error such as a lost database
-    # connection, when a job may have been left marked running.
-    recover = True
+async def drain(sessions: queue.Sessions, process: Process, retry_seconds: float) -> None:
+    """Work until nothing is left, waiting for any retries."""
     while True:
+        retry_in = 0.0
+        while (delay := await run_next(sessions, process, retry_seconds)) is not None:
+            retry_in = max(retry_in, delay)
+        if not retry_in:
+            return
+        await asyncio.sleep(retry_in)
+
+
+async def run_when_asked(
+    sessions: queue.Sessions, process: Process, asked: asyncio.Event, *, retry_seconds: float
+) -> None:
+    while True:
+        await asked.wait()
+        asked.clear()
         try:
-            if recover:
-                await queue.requeue_interrupted(sessions)
-                recover = False
-            if await run_next(sessions, process, retry_seconds):
-                continue  # look for the next one straight away
+            # A restart or a lost connection can leave a job marked running.
+            await queue.requeue_interrupted(sessions)
+            await drain(sessions, process, retry_seconds)
         except Exception:
-            logger.exception("The job runner hit an error and will try again")
-            recover = True
-        await asyncio.sleep(poll_seconds)
+            logger.exception("The job runner hit an error. It tries again when next asked")
