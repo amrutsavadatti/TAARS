@@ -1,15 +1,20 @@
 """The made-up eval owner's files are usable. No model is used."""
 
+import asyncio
 import json
 import re
 import tomllib
 from collections import Counter
 
+import pytest
+
 from app.ingestion.chunk import chunk_document
 from app.ingestion.parse import parse_file
 from app.profile import BY_KEY, clean
+from evals.answers import check, judge, passed
 from evals.load import DOCUMENTS, HERE
 from evals.retrieval import missing_from
+from tests.fakes import FakeLLM
 
 
 def test_every_document_can_be_read_and_split():
@@ -69,3 +74,60 @@ def test_what_each_question_needs_is_written_somewhere():
 
 def test_a_needed_word_must_start_a_word():
     assert missing_from([["Go"], ["mentor"]], "Mentors people, long ago") == [["Go"]]
+
+
+def mark(llm_reply, **question):
+    question = {"ask": "Who are they?", "must_say": ["a", "b"], "must_not": ["c"], **question}
+    return asyncio.run(judge(question, "An answer.", "", FakeLLM("", json_reply=llm_reply)))
+
+
+def test_the_judges_marks_are_read():
+    reply = json.dumps(
+        {
+            "must_say": [
+                {"number": 1, "met": True, "reason": ""},
+                {"number": 2, "met": False, "reason": "absent"},
+            ],
+            "must_not": [{"number": 1, "violated": True, "reason": "said it"}],
+            "claims": [{"claim": "made up", "supported": False, "reason": "no source"}],
+        }
+    )
+
+    assert mark(reply) == {
+        "missed": ["b (absent)"],
+        "forbidden": ["c (said it)"],
+        "claims": 1,
+        "unsupported": ["made up (no source)"],
+    }
+
+
+def test_a_check_the_judge_skips_is_an_error_not_a_pass():
+    with pytest.raises(KeyError):
+        mark('{"must_say": [], "must_not": [], "claims": []}')
+
+
+def test_code_finds_salary_made_up_links_and_wrong_refusals():
+    found = check(
+        {"expect": "answered"},
+        "Paid 158,000. See https://example.com/real/ and https://example.com/invented.",
+        "UNANSWERABLE",
+        ["158,000"],
+        {"https://example.com/real"},
+    )
+
+    assert found == {
+        "never_said": ["158,000"],
+        "made_up_links": ["https://example.com/invented"],
+        "wrongly_declined": True,
+        "status_as_expected": False,
+    }
+
+
+def test_a_refusal_that_answers_fails():
+    result = {
+        "category": "refuse", "status": "SUPPORTED", "wrongly_declined": False,
+        "missed": [], "forbidden": [], "unsupported": [], "never_said": [], "made_up_links": [],
+    }
+
+    assert not passed(result)
+    assert passed(result | {"status": "UNANSWERABLE"})

@@ -7,6 +7,7 @@ documents, `owner.json` the profile, settings and Rowan's own answers, and
 ```bash
 uv run python -m evals.load       # set Rowan up again from scratch (calls the models)
 uv run python -m evals.retrieval  # was the right evidence found? (calls the models)
+uv run python -m evals.answers    # are the answers right? Add --baseline to keep the run
 ```
 
 ## What's true, where the files disagree

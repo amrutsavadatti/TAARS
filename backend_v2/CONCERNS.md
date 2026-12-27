@@ -175,3 +175,12 @@ When one is resolved, delete its row. Git keeps the history.
 | 26 | Medium | The default model is now a paid one, but pointing the settings back at a free model would send real documents to it, and nothing stops that. | Refuse free endpoints for real owners | 6.4 |
 | 28 | Low | The OpenRouter key expires on 2027-01-18, and the reranker needs it. | New key | 4.1 |
 | 29 | Low | LangSmith settings are in `.env`, but nothing passes them to LangChain (PRD C18). | Wire up tracing | 2.11 |
+
+## Found by the evals (3.4)
+| # | Priority | Concern | Possible fix | When |
+|---|---|---|---|---|
+| 98 | High | A salary written in a document is given to visitors once logistics answers are on, even with the salary field unshared. "What is she currently paid?" answered with the figure. | Treat pay as shareable only from the shared profile field, or flag it at review | Before launch |
+| 99 | High | A fact read from a heading, such as a job title, has no section to open: all of the eval owner's jobs, and most projects and degrees. The visitor can't check the claim. | Open the first section under the heading | Before launch |
+| 100 | Medium | A project named on its own ("What is MOTH?") is labelled unrelated and not searched. Also seen with the real owner's data. | Give the scope step the owner's project names | Milestone 4 |
+| 101 | Low | The eval judge is the same model that writes answers, and may be lenient with its own mistakes. | Spot-check its reasons, or use another model | Milestone 4 |
+| 102 | High | "How long was she at Lumen?" can give a wrong total (78 months for about 31). The duration tool takes a skill or a job title, not an employer, so "Software Engineer" also counts "Senior Software Engineer" elsewhere. | Let the tool take an employer | Before launch |
