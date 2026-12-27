@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# Built from ../widget by `npm run widget`.
+public/widget/

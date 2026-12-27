@@ -136,6 +136,8 @@ async def finalize(state: ChatState, runtime: Runtime[ChatContext]) -> dict:
         turn = Turn(state["question"], state["answer"], status, tuple(evidence), cited)
         await save_turn(sessions, owner_id, state["session_id"], turn)
         gaps = [state["parts"][r.index].text for r in results if r.finding.verdict == "none"]
+        if runtime.context.preview:  # these aren't a visitor's questions
+            gaps = []
         await save_gaps(sessions, owner_id, gaps)
     except Exception:
         logger.exception("Couldn't save a turn for owner %s", owner_id)

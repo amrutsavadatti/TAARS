@@ -5,7 +5,7 @@ request field.
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import APIKeyHeader, APIKeyQuery
@@ -74,5 +74,32 @@ async def require_owner(
     return (await signed_in(request)).owner_id
 
 
+# What the widget inside the owner app sends in place of a key. Real keys all
+# start with "taars_", so it can't be one.
+PREVIEW_KEY = "preview"
+
+
+class ChatCaller(NamedTuple):
+    owner_id: uuid.UUID
+    preview: bool  # the owner trying their own assistant
+
+
+async def require_chat_caller(
+    request: Request,
+    header_key: Annotated[str | None, Depends(key_header)],
+    query_key: Annotated[str | None, Depends(key_query)],
+) -> ChatCaller:
+    """A visitor with a chat key, or the signed-in owner trying the widget."""
+    key = header_key or query_key
+    if key != PREVIEW_KEY:
+        return ChatCaller(await _authenticate(request, key, "chat"), preview=False)
+    # The widget can't add our header, and another page could point a browser
+    # here. Browsers say where a request came from, so only our own page may.
+    if request.headers.get("sec-fetch-site") != "same-origin":
+        raise HTTPException(status_code=403, detail="The preview only works inside the app.")
+    return ChatCaller((await signed_in(request)).owner_id, preview=True)
+
+
 ChatOwnerId = Annotated[uuid.UUID, Depends(require_chat_key)]
+Caller = Annotated[ChatCaller, Depends(require_chat_caller)]
 OwnerId = Annotated[uuid.UUID, Depends(require_owner)]

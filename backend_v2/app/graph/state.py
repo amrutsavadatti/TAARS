@@ -36,6 +36,7 @@ class ChatContext:
     sessions: async_sessionmaker[AsyncSession]
     llm: LLMClient
     embedder: Embedder
+    preview: bool = False  # the owner trying it: nothing is logged as a gap
 
 
 @dataclass(frozen=True)

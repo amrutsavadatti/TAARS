@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "widget": "npm --prefix ../widget run build -- --outDir ../dashboard_v2/public/widget --emptyOutDir",
+    "predev": "npm run widget",
     "dev": "vite",
+    "prebuild": "npm run widget",
     "build": "tsc && vite build",
     "test": "vitest run"
   },

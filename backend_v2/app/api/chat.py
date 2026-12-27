@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from langchain_core.callbacks import BaseCallbackHandler
 
-from app.api.auth import ChatOwnerId
+from app.api.auth import Caller
 from app.graph.build import graph
 from app.graph.state import ChatContext, Source
 from app.retrieval.passages import Section, open_source
@@ -117,7 +117,7 @@ async def _answer(
 @router.get("/stream")
 async def stream(
     request: Request,
-    owner_id: ChatOwnerId,
+    caller: Caller,
     q: Annotated[str, Query(min_length=1, max_length=MAX_QUESTION_LENGTH)],
     session_id: Annotated[str | None, Query(max_length=MAX_SESSION_ID_LENGTH)] = None,
 ) -> StreamingResponse:
@@ -125,10 +125,12 @@ async def stream(
         raise HTTPException(status_code=422, detail="The question is blank.")
     session_id = session_id or str(uuid.uuid4())
     state = request.app.state
-    context = ChatContext(owner_id, state.sessions, state.llm, state.embedder)
+    owner_id = caller.owner_id
+    context = ChatContext(owner_id, state.sessions, state.llm, state.embedder, caller.preview)
     # Behind a proxy this is the proxy, unless uvicorn is told to trust it.
     address = request.client.host if request.client else "unknown"
-    allowed = await state.rate_limiter.allow(owner_id, address, session_id)
+    # The owner's own tries don't use up what visitors may ask.
+    allowed = caller.preview or await state.rate_limiter.allow(owner_id, address, session_id)
     return StreamingResponse(
         _answer(context, session_id, q.strip(), state.tracer) if allowed else _over_limit(),
         media_type="text/event-stream",
@@ -144,12 +146,12 @@ async def stream(
 async def source(
     request: Request,
     response: Response,
-    owner_id: ChatOwnerId,
+    caller: Caller,
     source_id: uuid.UUID,
     session_id: Annotated[str, Query(min_length=1, max_length=MAX_SESSION_ID_LENGTH)],
 ) -> Section:
     """Only what this conversation was shown, so documents can't be browsed."""
-    sessions = request.app.state.sessions
+    sessions, owner_id = request.app.state.sessions, caller.owner_id
     section = None
     if await was_cited(sessions, owner_id, session_id, source_id):
         section = await open_source(sessions, owner_id, source_id)

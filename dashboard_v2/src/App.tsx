@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnswersScreen } from "./AnswersScreen";
 import { type Account, ApiError, logout, me, whenSignedOut } from "./api";
 import { DocumentsScreen } from "./DocumentsScreen";
+import { ChatPreview } from "./ChatPreview";
 import { ProfileScreen } from "./ProfileScreen";
 import { SignIn } from "./SignIn";
 
@@ -63,6 +64,7 @@ export function App() {
   }
   return (
     <>
+      <ChatPreview ownerName={state.account.name} />
       <header>
         <strong>TAARS</strong>
         <nav>
