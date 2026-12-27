@@ -32,10 +32,12 @@ def read(client, owner):
     return {field["key"]: field for field in fields}
 
 
-def test_a_new_owner_gets_every_field_empty_and_not_shared(client):
+def test_a_new_owner_has_only_their_name_filled_in(client):
     fields = read(client, make_owner("Maya Example"))
 
     assert list(fields) == [field.key for field in FIELDS]
+    name = fields.pop("name")
+    assert (name["value"], name["share"]) == ("Maya Example", True)
     assert all(f["value"] == "" and f["share"] is False for f in fields.values())
     assert fields["notice_period"]["logistics"] is True
     assert "gender" not in fields
@@ -73,9 +75,9 @@ def test_saving_replaces_the_whole_form(client):
 
 def test_one_owners_profile_is_invisible_to_another(client):
     maya, sam = make_owner("Maya Example"), make_owner("Sam Example")
-    save(client, maya, name={"value": "Maya Example", "share": True})
+    save(client, maya, headline={"value": "Made-up engineer", "share": True})
 
-    save(client, sam, name={"value": "Sam Example"})
+    save(client, sam, headline={"value": "Made-up designer"})
 
     assert read(client, maya)["name"]["value"] == "Maya Example"
     assert read(client, sam)["name"]["value"] == "Sam Example"

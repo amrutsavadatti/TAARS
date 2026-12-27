@@ -25,6 +25,8 @@ from app.graph.build import graph
 from app.graph.state import ChatContext, Source
 from app.retrieval.passages import Section, open_source
 from app.storage.conversations import MAX_SESSION_ID_LENGTH, was_cited
+from app.storage.db import owner_session
+from app.storage.profiles import owner_name
 
 logger = logging.getLogger(__name__)
 
@@ -159,3 +161,10 @@ async def source(
         raise HTTPException(status_code=404, detail="That source isn't available.")
     response.headers["Cache-Control"] = "no-store"  # the owner may withdraw it
     return section
+
+
+@router.get("/owner")
+async def owner(request: Request, caller: Caller) -> dict:
+    """Whose assistant this is, so the widget needn't be told in its embed code."""
+    async with owner_session(request.app.state.sessions, caller.owner_id) as session:
+        return {"name": await owner_name(session, caller.owner_id)}

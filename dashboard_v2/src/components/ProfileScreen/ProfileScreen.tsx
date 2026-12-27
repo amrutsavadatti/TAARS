@@ -5,7 +5,7 @@ import { FieldRow } from "./FieldRow";
 
 type Message = { kind: "saved" } | { kind: "error"; text: string } | null;
 
-export function ProfileScreen() {
+export function ProfileScreen({ onSaved }: { onSaved?: (name: string) => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState("");
   const [changed, setChanged] = useState(false);
@@ -79,7 +79,10 @@ export function ProfileScreen() {
     if (changed) {
       setSaving(true);
       try {
-        setProfile(await saveProfile(profile!));
+        const saved = await saveProfile(profile!);
+        setProfile(saved);
+        const name = saved.fields.find((f) => f.key === "name")?.value;
+        if (name) onSaved?.(name);
         setChanged(false);
       } catch (error) {
         setMessage({ kind: "error", text: (error as Error).message });

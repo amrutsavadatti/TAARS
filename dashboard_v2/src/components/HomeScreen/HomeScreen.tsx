@@ -55,7 +55,8 @@ async function findTasks(): Promise<Task[]> {
   if (!documents.length) {
     add("upload", "Upload a resume so your assistant has something to say", "Upload", { to: "documents" });
   }
-  if (profile.fields.every((f) => !f.value)) {
+  // The name is always filled in, from the account.
+  if (profile.fields.every((f) => f.key === "name" || !f.value)) {
     add("profile", "Your profile is empty", "Fill in", { to: "profile" });
   }
   return tasks;

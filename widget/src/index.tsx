@@ -73,10 +73,7 @@ function readConfig(): WidgetConfig & { themeColor: string } {
   return {
     apiKey: get("apiKey", ""),
     baseUrl: get("baseUrl", resolveBaseUrl()),
-    greeting: get(
-      "greeting",
-      `Hi! I'm ${get("ownerName", "the owner")}'s career assistant. Ask me anything about their experience, skills, or projects.`
-    ),
+    greeting: get("greeting"),
     suggestedQuestions,
     themeColor: get("themePrimary", "#2563eb"),
     ownerName: get("ownerName", "the owner"),

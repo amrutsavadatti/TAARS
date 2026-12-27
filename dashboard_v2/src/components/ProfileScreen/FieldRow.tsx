@@ -23,16 +23,20 @@ export function FieldRow(props: {
       ) : (
         <input inputMode={field.kind === "email" ? "email" : "text"} {...input} />
       )}
-      <label className="check">
-        <input
-          type="checkbox"
-          aria-label={`Share ${field.label}`}
-          checked={field.share}
-          onChange={(e) => onChange({ share: e.target.checked })}
-        />
-        Share
-        {blocked && field.share && <em> (not told until the option above is on)</em>}
-      </label>
+      {field.key === "name" ? (
+        <span className="muted">Always shown</span>
+      ) : (
+        <label className="check">
+          <input
+            type="checkbox"
+            aria-label={`Share ${field.label}`}
+            checked={field.share}
+            onChange={(e) => onChange({ share: e.target.checked })}
+          />
+          Share
+          {blocked && field.share && <em> (not told until the option above is on)</em>}
+        </label>
+      )}
     </div>
   );
 }

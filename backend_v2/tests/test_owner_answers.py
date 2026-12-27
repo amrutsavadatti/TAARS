@@ -43,7 +43,7 @@ def client(migrated_db, monkeypatch, seen):
         scope = "protected" if "married" in question else "career"
         return [QuestionPart(question, scope)]
 
-    llm = FakeLLM("They like a debugger [S1].", chat=CitesEverything(messages=iter([]), sent=[]))
+    llm = FakeLLM("They like a debugger [S1][S2].", chat=CitesEverything(messages=iter([]), sent=[]))
     monkeypatch.setattr(nodes, "split_into_parts", split)
     monkeypatch.setattr(main, "create_llm", lambda settings: llm)
     monkeypatch.setattr(main.settings, "app_database_url", APP_URL)
@@ -63,7 +63,8 @@ def ask(client, owner, question="What tool do they like?", session_id="a"):
     params = {"q": question, "session_id": session_id, "api_key": owner.chat_key}
     lines = client.get("/api/v1/chat/stream", params=params).text.splitlines()
     sources = [lines[i + 1][6:] for i, line in enumerate(lines) if line == "event: answer_sources"]
-    return json.loads(sources[0])
+    # The name is always known, and the stand-in model cites all it is given.
+    return [s for s in json.loads(sources[0]) if s["title"] != "Profile: Name"]
 
 
 def test_a_saved_answer_is_used_cited_and_can_be_opened(client, seen):

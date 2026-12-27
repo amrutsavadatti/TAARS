@@ -55,6 +55,12 @@ export function App() {
     }
   }
 
+  /** The name can be changed on the profile, and is shown all over. */
+  const rename = (name: string) =>
+    setState((now) =>
+      now.kind === "signedIn" ? { ...now, account: { ...now.account, name } } : now,
+    );
+
   function show(name: Tab) {
     setTab(name);
     setOpened((seen) => (seen.includes(name) ? seen : [...seen, name]));
@@ -109,7 +115,7 @@ export function App() {
         </div>
         {opened.includes("Profile") && (
           <div hidden={tab !== "Profile"}>
-            <ProfileScreen />
+            <ProfileScreen onSaved={rename} />
           </div>
         )}
         {opened.includes("Documents") && (
@@ -131,7 +137,7 @@ export function App() {
         )}
         {opened.includes("Widget") && (
           <div hidden={tab !== "Widget"}>
-            <WidgetScreen ownerName={state.account.name} />
+            <WidgetScreen />
           </div>
         )}
       </main>

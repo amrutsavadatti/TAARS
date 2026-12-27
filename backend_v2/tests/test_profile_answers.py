@@ -63,17 +63,19 @@ def owner(migrated_db):
 
 
 def test_only_shared_fields_are_loaded(owner):
-    assert [item.key for item in shared(owner)] == ["headline", "email"]
+    assert [item.key for item in shared(owner)] == ["name", "headline", "email"]
 
 
 def test_logistics_fields_also_need_the_opt_in(owner):
     keys = [item.key for item in shared(owner, answer_logistics=True)]
 
-    assert keys == ["headline", "email", "notice_period"]
+    assert keys == ["name", "headline", "email", "notice_period"]
 
 
 def test_one_owner_never_gets_another_owners_fields(owner):
-    assert shared(make_owner("Sam Example")) == []
+    theirs = shared(make_owner("Sam Example"))
+
+    assert [(item.key, item.value) for item in theirs] == [("name", "Sam Example")]
 
 
 def write(evidence, llm, profile=(), extra=()):
@@ -154,12 +156,12 @@ def test_a_shared_field_is_answered_and_an_unshared_one_never_leaves(owner, monk
     with TestClient(main.app) as client:
         answer, sources = ask(client, owner, "profile-chat")
 
-        assert answer == f"They are an engineer [S1].\n\nEmail: {EMAIL} [S2]"
+        assert answer == f"They are an engineer [S1].\n\nEmail: {EMAIL} [S3]"
         sent = "\n".join([*seen, *(part for call in llm.calls for part in call)])
         assert "Made-up engineer" in sent
         assert PHONE not in sent and EMAIL not in sent and "Two made-up weeks" not in sent
         assert [(s["type"], s["title"]) for s in sources] == [
-            ("profile", "Profile: Headline"),
+            ("profile", "Profile: Name"),
             ("profile", "Profile: Email"),
         ]
 

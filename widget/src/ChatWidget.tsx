@@ -44,6 +44,18 @@ function nextId() {
 export function ChatWidget({ config }: { config: WidgetConfig }) {
   const sessionId = useRef(getSessionId()).current;
 
+  // The server's name wins. The embed code's is for a backend without it.
+  const [ownerName, setOwnerName] = useState(config.ownerName);
+  useEffect(() => {
+    fetch(`${config.baseUrl}/api/v1/chat/owner?api_key=${encodeURIComponent(config.apiKey)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((owner) => owner?.name && setOwnerName(owner.name))
+      .catch(() => {});
+  }, [config.baseUrl, config.apiKey]);
+  const greeting =
+    config.greeting ||
+    `Hi! I'm ${ownerName}'s career assistant. Ask me anything about their experience, skills, or projects.`;
+
   // --- UI state ---
   const [openSource, setOpenSource] = useState<AnswerSource | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -236,7 +248,7 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
           <div className="header">
             <div className="header-avatar">🤖</div>
             <div className="header-info">
-              <div className="header-name">{config.ownerName}'s Assistant</div>
+              <div className="header-name">{ownerName}'s Assistant</div>
               <div className="header-status">
                 {isStreaming ? "Typing…" : "Online"}
               </div>
@@ -289,7 +301,7 @@ export function ChatWidget({ config }: { config: WidgetConfig }) {
               {/* Messages */}
               <MessageList
                 messages={messages}
-                greeting={config.greeting}
+                greeting={greeting}
                 onOpenSource={setOpenSource}
               />
 

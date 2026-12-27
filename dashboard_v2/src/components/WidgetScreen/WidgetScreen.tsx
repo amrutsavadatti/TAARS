@@ -2,19 +2,17 @@ import { useState } from "react";
 import { request } from "../../api/client";
 import { WIDGET_SCRIPT } from "../ChatPreview/ChatPreview";
 
-const attribute = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-
-export function embedCode(key: string, ownerName: string, origin = window.location.origin) {
+// No name here: the widget asks the server, so it can't go out of date.
+export function embedCode(key: string, origin = window.location.origin) {
   return `<script
   src="${origin}${WIDGET_SCRIPT}"
   data-api-key="${key}"
   data-base-url="${origin}"
-  data-owner-name="${attribute(ownerName)}"
   async
 ></script>`;
 }
 
-export function WidgetScreen({ ownerName }: { ownerName: string }) {
+export function WidgetScreen() {
   const [confirming, setConfirming] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +25,7 @@ export function WidgetScreen({ ownerName }: { ownerName: string }) {
     setBusy(true);
     try {
       const { chat_key } = await request<{ chat_key: string }>("POST", "/chat-key");
-      setCode(embedCode(chat_key, ownerName));
+      setCode(embedCode(chat_key));
       setCopied(false);
     } catch (failure) {
       setError((failure as Error).message);
