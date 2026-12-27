@@ -86,7 +86,7 @@ test("one entry can be removed, or all kept as different things", async () => {
   await settle();
 
   await user.click(await screen.findByLabelText("Use Web Developer from made-up-3.pdf"));
-  await user.click(await screen.findByRole("button", { name: /Keep both/ }));
+  await user.click(await screen.findByRole("button", { name: "Keep separate" }));
 
   expect(sent(fake).at(-1)).toEqual(["/api/v1/similar/keep-both", { fact_ids: ["f1", "f2"] }]);
 });
@@ -139,7 +139,7 @@ test("the text around a left-out entry can be corrected and then passed", async 
   await settle();
   expect(await screen.findByText("At Acme until July 2024.")).toBeTruthy();
   expect(screen.getByText(/also leaves out: Barista/)).toBeTruthy();
-  expect(screen.getByText(/You kept/).textContent).toContain("2024-05");
+  expect(screen.getByText(/Now:/).parentElement!.textContent).toContain("2024-05");
 
   await user.click(screen.getByRole("button", { name: "Edit section 1 of Web Developer" }));
   await user.clear(screen.getByLabelText("Text"));
@@ -162,4 +162,42 @@ test("sent here to settle, it opens without another click", async () => {
 
   expect(await screen.findByText("1 of 1")).toBeTruthy();
   expect(opened).toHaveBeenCalled();
+});
+
+test("entries are combined with editable text, unticked ones left alone, and undone", async () => {
+  const group: SimilarGroup = {
+    ...GROUP,
+    entries: [
+      entry(1, { summary: "Built ads.", skills: ["Kafka"] }),
+      entry(2, { end_date: "2024-07", summary: "Built search.", skills: ["kafka", "Go"] }),
+      entry(3, { title: "Associate Web Developer" }),
+    ],
+  };
+  const fake = server({
+    [LIST]: [[200, [group]], [200, []], [200, [group]]],
+    [TEXTS]: none(3),
+    "POST /api/v1/similar/combine": [[201, { fact_id: "f1" }]],
+    "POST /api/v1/similar/f1/separate": [[204]],
+  });
+  const user = userEvent.setup();
+  render(<SimilarEntries refreshKey="" />);
+  await settle();
+
+  await user.click(await screen.findByLabelText("Combine Associate Web Developer from made-up-3.pdf"));
+  await user.click(screen.getByRole("button", { name: "Combine 2 entries" }));
+  const description = screen.getByLabelText(/Description/) as HTMLTextAreaElement;
+  expect(description.value).toBe("Built ads.\nBuilt search.");
+  await user.type(description, " Both at scale.");
+  await user.click(screen.getByRole("button", { name: "Use End 2024-07" }));
+  await user.click(screen.getByRole("button", { name: "Save combined entry" }));
+
+  const body = JSON.parse(fake.mock.calls.find(([url]) => url.endsWith("/combine"))![1].body as string);
+  expect(body).toMatchObject({
+    fact_ids: ["f1", "f2"],
+    end_date: "2024-07",
+    skills: ["kafka", "Go"],
+    summary: "Built ads.\nBuilt search. Both at scale.",
+  });
+  await user.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(await screen.findByText("1 of 1")).toBeTruthy();
 });

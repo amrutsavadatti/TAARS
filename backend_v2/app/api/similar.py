@@ -9,7 +9,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.auth import OwnerId
-from app.api.review import ChunkOut, FactOut
+from app.api.review import DATE_PATTERN, ChunkOut, FactOut
+from app.storage.combine import DifferentKinds, combine, separate
+from app.storage.db import owner_session
 from app.storage.leftover import left_overs, mark_checked
 from app.storage.similar import FromDocument, keep_apart, similar_groups
 
@@ -128,3 +130,45 @@ async def get_sections(request: Request, owner_id: OwnerId) -> list[LeftOverOut]
 async def checked(request: Request, body: Checked, owner_id: OwnerId) -> None:
     if not await mark_checked(request.app.state.sessions, owner_id, body.fact_id):
         raise HTTPException(404, "Entry not found.")
+
+
+class Combine(BaseModel):
+    """The entries, and what the one they become should say."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fact_ids: list[uuid.UUID] = Field(min_length=2, max_length=20)
+    title: str = Field(min_length=1, max_length=300)
+    organization: str | None = Field(max_length=300)
+    start_date: str | None = Field(pattern=DATE_PATTERN)
+    end_date: str | None = Field(pattern=DATE_PATTERN)
+    is_current: bool
+    skills: list[str] = Field(max_length=100)
+    summary: str | None = Field(max_length=4000)
+
+
+class Combined(BaseModel):
+    fact_id: uuid.UUID
+
+
+@router.post("/combine", status_code=201)
+async def combine_entries(request: Request, body: Combine, owner_id: OwnerId) -> Combined:
+    ids = list(dict.fromkeys(body.fact_ids))
+    if len(ids) < 2:
+        raise HTTPException(422, "Name at least two different entries.")
+    try:
+        async with owner_session(request.app.state.sessions, owner_id) as session:
+            kept = await combine(session, owner_id, ids, body.model_dump(exclude={"fact_ids"}))
+    except DifferentKinds:
+        raise HTTPException(422, "Only entries of the same kind can be combined.") from None
+    if kept is None:
+        raise HTTPException(404, "Entry not found.")
+    return Combined(fact_id=kept)
+
+
+@router.post("/{fact_id}/separate", status_code=204)
+async def separate_entries(request: Request, fact_id: uuid.UUID, owner_id: OwnerId) -> None:
+    """Undo a combination."""
+    async with owner_session(request.app.state.sessions, owner_id) as session:
+        if not await separate(session, owner_id, fact_id):
+            raise HTTPException(404, "Entry not found.")

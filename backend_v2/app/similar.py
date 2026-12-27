@@ -101,3 +101,11 @@ def group(items: list, pairs: Iterable[tuple[int, int]]) -> list[list]:
     for i, item in enumerate(items):
         groups.setdefault(find(i), []).append(item)
     return [found for found in groups.values() if len(found) > 1]
+
+
+def dates_still_true(old: Entry, new: Entry) -> bool:
+    """Whether text written with the old dates is still right after the change."""
+    return all(
+        x is None or (y is not None and _not_after(x, y) and _not_after(y, x))
+        for x, y in ((old.start_date, new.start_date), (_end(old), _end(new)))
+    )

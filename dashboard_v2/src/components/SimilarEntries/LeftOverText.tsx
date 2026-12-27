@@ -19,13 +19,13 @@ export function LeftOverText(props: {
   return (
     <div>
       <h2>Text to check</h2>
-      <p>You left this entry out, but the text it came from is still used.</p>
+      <p>This was read from an entry you left out or changed, and the text is still used.</p>
       <p>
-        Left out: <strong>{say(item.left_out)}</strong> ({item.left_out.filename}
+        Was: <strong>{say(item.left_out)}</strong> ({item.left_out.filename}
         {!item.approved && ", not approved yet"})
         {item.kept.map((kept) => (
           <span key={`${kept.document_id} ${kept.title}`} className="kept">
-            You kept: <strong>{say(kept)}</strong> ({kept.filename})
+            Now: <strong>{say(kept)}</strong> ({kept.filename})
           </span>
         ))}
       </p>

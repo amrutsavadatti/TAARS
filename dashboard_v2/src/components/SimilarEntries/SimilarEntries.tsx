@@ -10,6 +10,8 @@ import {
   markChecked,
   type SimilarEntry,
   type SimilarGroup,
+  combine,
+  separate,
 } from "../../api/similar";
 
 const use = (entry: SimilarEntry, change: object) =>
@@ -38,6 +40,7 @@ export function SimilarEntries(props: {
   const [leftOut, setLeftOut] = useState<SimilarEntry[]>([]);
   const [droppedSection, setDroppedSection] = useState<{ documentId: string; id: string } | null>(null);
   const [error, setError] = useState("");
+  const [combined, setCombined] = useState<{ id: string; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
 
@@ -125,7 +128,8 @@ export function SimilarEntries(props: {
   const shown = documentId
     ? groups.filter((group) => group.entries.some((e) => e.document_id === documentId))
     : groups;
-  if (!shown.length && !texts.length && !leftOut.length && !droppedSection && !error) return null;
+  const undoable = leftOut.length > 0 || !!droppedSection || !!combined;
+  if (!shown.length && !texts.length && !undoable && !error) return null;
 
   function show(next: boolean) {
     setOpen(next);
@@ -165,6 +169,22 @@ export function SimilarEntries(props: {
           <button disabled={busy} onClick={() => void act(bringBack)}>Undo</button>
         </p>
       )}
+      {combined && (
+        <p role="status">
+          Combined into "{combined.title}".{" "}
+          <button
+            disabled={busy}
+            onClick={() =>
+              void act(async () => {
+                await separate(combined.id);
+                setCombined(null);
+              })
+            }
+          >
+            Undo
+          </button>
+        </p>
+      )}
       {droppedSection && (
         <p role="status">
           Left out a text section.{" "}
@@ -181,6 +201,12 @@ export function SimilarEntries(props: {
           onChange={change}
           onLeaveOut={(entries) => void act(() => leaveOut(entries))}
           onKeepAll={(ids) => void act(() => keepAll(ids))}
+          onCombine={(combination) =>
+            void act(async () => {
+              const { fact_id } = await combine(combination);
+              setCombined({ id: fact_id, title: combination.title });
+            })
+          }
         />
       )}
       {text && (

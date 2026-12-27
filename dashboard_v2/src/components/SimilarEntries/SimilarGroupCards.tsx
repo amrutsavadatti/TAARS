@@ -1,6 +1,8 @@
 import { EditableItem } from "../EditableItem/EditableItem";
 import { FACT_FIELDS } from "../EditableItem/fields";
-import type { SimilarEntry, SimilarGroup } from "../../api/similar";
+import { useState } from "react";
+import type { Combination, SimilarEntry, SimilarGroup } from "../../api/similar";
+import { CombineForm } from "./CombineForm";
 
 /** One set of entries that look like the same thing, side by side. */
 export function SimilarGroupCards(props: {
@@ -9,12 +11,33 @@ export function SimilarGroupCards(props: {
   onChange: (entry: SimilarEntry, values: object) => Promise<void>;
   onLeaveOut: (entries: SimilarEntry[]) => void;
   onKeepAll: (ids: string[]) => void;
+  onCombine: (combination: Combination) => void;
 }) {
-  const { group, busy, onChange, onLeaveOut, onKeepAll } = props;
+  const { group, busy, onChange, onLeaveOut, onKeepAll, onCombine } = props;
+  // All of them to begin with. Unticked ones stay as they are.
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const [combining, setCombining] = useState(false);
+  const chosen = group.entries.filter((e) => !unticked.includes(e.id));
+
+  if (combining) {
+    return (
+      <div>
+        <h2>Combine into one entry</h2>
+        <p>Check what it should say. You can change anything.</p>
+        <CombineForm
+          entries={chosen}
+          busy={busy}
+          onCombine={onCombine}
+          onCancel={() => setCombining(false)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div>
       <h2>Are these the same thing?</h2>
-      <p>Keep one, correct it, or keep them all. What differs is <mark>marked</mark>.</p>
+      <p>Combine them, keep only one, or keep them separate. What differs is <mark>marked</mark>.</p>
       <ul className="items cards">
         {group.entries.map((entry) => {
           const part = (field: string, text: string) =>
@@ -27,6 +50,19 @@ export function SimilarGroupCards(props: {
               fields={FACT_FIELDS}
               onChange={(values) => onChange(entry, values)}
             >
+              <label className="check">
+                <input
+                  type="checkbox"
+                  aria-label={`Combine ${entry.title} from ${entry.filename}`}
+                  checked={!unticked.includes(entry.id)}
+                  onChange={(e) =>
+                    setUnticked((now) =>
+                      e.target.checked ? now.filter((id) => id !== entry.id) : [...now, entry.id],
+                    )
+                  }
+                />
+                Include when combining
+              </label>
               <div className="muted">
                 {entry.filename}
                 {!entry.approved && " (not approved yet, so visitors don't see it)"}
@@ -54,12 +90,18 @@ export function SimilarGroupCards(props: {
           );
         })}
       </ul>
-      <button
-        disabled={busy}
-        onClick={() => onKeepAll(group.entries.map((e) => e.id))}
-      >
-        Keep {group.entries.length === 2 ? "both" : "all"}, they're different
-      </button>
+      <div className="choose">
+        <button
+          className="primary"
+          disabled={busy || chosen.length < 2}
+          onClick={() => setCombining(true)}
+        >
+          Combine {chosen.length} entries
+        </button>
+        <button disabled={busy} onClick={() => onKeepAll(group.entries.map((e) => e.id))}>
+          Keep separate
+        </button>
+      </div>
     </div>
   );
 }

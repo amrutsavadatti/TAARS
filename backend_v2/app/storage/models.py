@@ -22,7 +22,7 @@ from sqlalchemy import (
     true,
 )
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -235,6 +235,10 @@ class Fact(Base):
     excluded: Mapped[bool] = mapped_column(server_default=text("false"))
     # Set once the owner has looked at the text around a left-out fact.
     text_checked: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Set on a fact left out because it was combined into another one.
+    combined_into: Mapped[uuid.UUID | None]
+    # Set on the one kept: what it said before.
+    before_combining: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class Link(Base):
@@ -260,6 +264,7 @@ class Link(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(index=True)
     document_id: Mapped[uuid.UUID] = mapped_column(index=True)
     fact_id: Mapped[uuid.UUID | None] = mapped_column(index=True)  # what it belongs to
+    combined_from: Mapped[uuid.UUID | None]  # the fact it moved from
     url: Mapped[str]
     text: Mapped[str]
     source_block: Mapped[int]

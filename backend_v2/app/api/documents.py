@@ -14,6 +14,7 @@ from starlette.datastructures import UploadFile
 from app.api.auth import OwnerId
 from app.ingestion import queue
 from app.ingestion.checks import UploadRejected, check_content, clean_filename
+from app.storage.combine import separate_all_in
 from app.storage.db import owner_session
 from app.storage.files import FileRef
 from app.storage.models import Document
@@ -234,6 +235,8 @@ async def remove_document(session, storage, owner_id: uuid.UUID, document_id: uu
     ).all()
     if not found:
         return False
+    for found_id, _, _ in found:
+        await separate_all_in(session, owner_id, found_id)
     # The database removes the waiting version, jobs, facts, links and chunks.
     await session.execute(
         delete(Document).where(Document.owner_id == owner_id, Document.id == document_id)

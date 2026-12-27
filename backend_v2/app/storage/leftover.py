@@ -3,10 +3,10 @@
 import uuid
 from typing import NamedTuple
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.similar import similar
+from app.similar import dates_still_true, similar
 from app.storage.db import owner_session
 from app.storage.models import Document, Fact, Link, StoredChunk
 
@@ -16,8 +16,21 @@ class Section(NamedTuple):
     also: list[str]  # what else stops being used if this section is left out
 
 
+class Before(NamedTuple):
+    """What a combined fact said before."""
+
+    id: uuid.UUID
+    document_id: uuid.UUID
+    source_block: int
+    title: str
+    organization: str | None
+    start_date: str | None
+    end_date: str | None
+    is_current: bool
+
+
 class LeftOver(NamedTuple):
-    fact: Fact
+    fact: Fact | Before
     filename: str
     approved: bool
     sections: list[Section]
@@ -74,10 +87,30 @@ async def left_overs(
         for chunk in sections_of(link):
             also.setdefault(chunk.id, []).append(link.url)
 
-    result = []
+    # Entries whose text may now be wrong, each with what is used instead.
+    by_id = {fact.id: fact for fact in facts}
+    stale: list[tuple[Fact | Before, list[Fact]]] = []
     for fact in facts:
-        if not fact.excluded or fact.text_checked:
+        if fact.text_checked:
             continue
+        if keep := by_id.get(fact.combined_into):
+            # Its words were combined. Only dates that changed are a problem.
+            if not dates_still_true(fact, keep):
+                stale.append((fact, [keep]))
+        elif fact.excluded:
+            stale.append(
+                (fact, [o for o in in_use if o.document_id != fact.document_id and similar(fact, o)])
+            )
+        elif fact.before_combining:
+            old = Before(
+                fact.id, fact.document_id, fact.source_block,
+                **{name: fact.before_combining[name] for name in Before._fields[3:]},
+            )
+            if not dates_still_true(old, fact):
+                stale.append((old, [fact]))
+
+    result = []
+    for fact, kept in stale:
         found = [c for c in sections_of(fact) if not c.excluded]
         if not found:
             continue
@@ -88,11 +121,7 @@ async def left_overs(
                 document.filename,
                 document.approved_at is not None,
                 [Section(c, also.get(c.id, [])) for c in found],
-                [
-                    (other, documents[other.document_id].filename)
-                    for other in in_use
-                    if other.document_id != fact.document_id and similar(fact, other)
-                ],
+                [(other, documents[other.document_id].filename) for other in kept],
             )
         )
     return result
@@ -105,7 +134,11 @@ async def mark_checked(
     async with owner_session(sessions, owner_id) as session:
         done = await session.execute(
             update(Fact)
-            .where(Fact.owner_id == owner_id, Fact.id == fact_id, Fact.excluded)
+            .where(
+                Fact.owner_id == owner_id,
+                Fact.id == fact_id,
+                or_(Fact.excluded, Fact.before_combining.is_not(None)),
+            )
             .values(text_checked=True)
         )
         return done.rowcount == 1

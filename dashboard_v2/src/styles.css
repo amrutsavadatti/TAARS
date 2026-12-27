@@ -123,7 +123,13 @@
   .similar .cards { @apply grid grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-3; }
   .similar .cards li.editable { @apply flex flex-col justify-between rounded-lg border border-line p-4; }
   .similar .view button { @apply mt-3 block; }
-  .similar .cards + button { @apply mt-3; }
+  .similar .choose { @apply mt-3 flex flex-wrap gap-2; }
+  .similar .combine { @apply grid-cols-1 gap-3 sm:grid-cols-2; }
+  .combine .check { @apply self-end py-1.5; }
+  .combine .wide { @apply col-span-full; }
+  .choices { @apply mt-1 flex flex-wrap items-center gap-1 text-xs text-soft; }
+  .choices button { @apply py-0 text-xs; }
+  .choices button[aria-pressed="true"] { @apply border-accent bg-accent/10 text-ink; }
   .page h1 { @apply first:mt-0; }
   .page button + h1 { @apply mt-4; }
   .similar .kept { @apply block; }

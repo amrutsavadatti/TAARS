@@ -42,3 +42,19 @@ export interface LeftOver {
 export const getLeftOvers = () => request<LeftOver[]>("GET", "/similar/sections");
 export const markChecked = (factId: string) =>
   request<void>("POST", "/similar/sections/checked", { fact_id: factId });
+
+/** The entries, and what the one they become should say. */
+export interface Combination {
+  fact_ids: string[];
+  title: string;
+  organization: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean;
+  skills: string[];
+  summary: string | null;
+}
+
+export const combine = (body: Combination) =>
+  request<{ fact_id: string }>("POST", "/similar/combine", body);
+export const separate = (factId: string) => request<void>("POST", `/similar/${factId}/separate`);

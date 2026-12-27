@@ -15,6 +15,7 @@ from app.api.auth import OwnerId
 from app.api.documents import DocumentOut, _out, remove_document
 from app.ingestion import queue
 from app.ingestion.parse.urls import web_url
+from app.storage.combine import release
 from app.storage.db import owner_session
 from app.storage.models import Document, Fact, Link, StoredChunk
 
@@ -80,7 +81,7 @@ class FactChange(_Change):
     end_date: str | None = Field(None, pattern=DATE_PATTERN)
     is_current: bool = None
     skills: list[str] = Field(None, max_length=100)
-    summary: str | None = Field(None, max_length=1000)
+    summary: str | None = Field(None, max_length=4000)
 
 
 class LinkChange(_Change):
@@ -169,6 +170,9 @@ async def _change(request, model, owner_id, document_id, item_id, values: dict):
         item = await _item(session, model, owner_id, document_id, item_id)
         for name, value in values.items():
             setattr(item, name, value)
+        # Switching a combined-away fact back on takes it out of the combination.
+        if model is Fact and values.get("excluded") is False and item.combined_into:
+            await release(session, owner_id, item)
         return item
 
 
