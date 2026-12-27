@@ -43,6 +43,7 @@ When one is resolved, delete its row. Git keeps the history.
 | 90 | High | A project named on its own ("What is MARS?") is labelled unrelated and refused, because the question-analysis step does not know the owner's project names. "Tell me about Amrut's MARS project" is answered. | Give that step the owner's project and organisation names | Before evals |
 | 91 | Low | Failed logins are counted in one process's memory, so a restart clears them, and behind a proxy every visitor shares one address. | Count in Valkey and trust the proxy's address header | 6.2 |
 | 92 | Low | After a field is unshared, earlier answers in the same conversation still hold its value, and they are sent to the model as history. | Drop history that cites a withdrawn source | 6.3 |
+| 93 | Medium | An owner's answer is not checked for protected or salary details, so one could surface under an ordinary question. | Warn the owner when saving | 5.1 |
 
 ## Milestone check (2.11)
 | # | Priority | Concern | Possible fix | When |

@@ -79,7 +79,7 @@ class Source:
 
     label: str  # as written in the answer, such as "S1"
     id: uuid.UUID
-    type: str  # "chunk", "fact", "link" or "profile"
+    type: str  # "chunk", "fact", "link", "profile" or "answer"
     title: str
     url: str | None
 

@@ -4,10 +4,12 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.ingestion.parse.urls import find_links
 from app.retrieval.links import link_title
 from app.storage.db import owner_session
 from app.storage.live import live_chunks, live_facts, live_links
 from app.storage.models import Fact, Link, StoredChunk
+from app.storage.owner_answers import live_answers
 
 
 async def approved_urls(
@@ -50,4 +52,8 @@ async def describe_sources(
             )
             urls = dict.fromkeys(link.url for link in written_here)
             found[chunk.id] = [("chunk", chunk.context, url) for url in urls or [None]]
+    for entry in await live_answers(sessions, owner_id, ids):
+        urls = dict.fromkeys(link.url for link in find_links(entry.answer))
+        title = f"Their own answer: {entry.question}"
+        found[entry.id] = [("answer", title, url) for url in urls or [None]]
     return found

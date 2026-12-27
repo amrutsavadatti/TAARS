@@ -14,6 +14,7 @@ from app.retrieval.section import read_section
 from app.storage.db import owner_session
 from app.storage.live import live_chunks, live_facts
 from app.storage.models import Fact, StoredChunk
+from app.storage.owner_answers import live_answers
 from app.storage.owner_settings import load_owner_settings
 
 
@@ -53,10 +54,13 @@ async def _chunk_behind(
 async def open_source(
     sessions: async_sessionmaker[AsyncSession], owner_id: uuid.UUID, source_id: uuid.UUID
 ) -> Section | None:
-    """None if it isn't a live passage, fact or shared profile field of this owner.
+    """None if it isn't a live passage, fact, answer or shared profile field of this owner.
 
     Links have no section.
     """
+    for entry in await live_answers(sessions, owner_id, [source_id]):
+        text = f"{entry.question}\n{entry.answer}"
+        return Section("Written by them", (Passage(text, True),))
     settings = await load_owner_settings(sessions, owner_id)
     shared = await load_shared(sessions, owner_id, answer_logistics=settings.answer_logistics)
     for item in shared:

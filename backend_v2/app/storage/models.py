@@ -19,6 +19,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
@@ -78,6 +79,23 @@ class ProfileAnswer(Base):
     value: Mapped[str]
     # Visitors are told nothing about a field until the owner switches this on.
     shared: Mapped[bool] = mapped_column(server_default=false())
+
+
+class OwnerAnswer(Base):
+    """A question and the answer the owner wrote for it."""
+
+    __tablename__ = "owner_answers"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("owners.id", ondelete="CASCADE"), index=True
+    )
+    question: Mapped[str]
+    answer: Mapped[str]
+    # Switched off, it is kept but never used.
+    active: Mapped[bool] = mapped_column(server_default=true())
+    embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ApiKey(Base):
