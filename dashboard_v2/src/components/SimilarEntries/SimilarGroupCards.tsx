@@ -1,6 +1,6 @@
 import { EditableItem } from "../EditableItem/EditableItem";
 import { FACT_FIELDS } from "../EditableItem/fields";
-import type { SimilarEntry, SimilarGroup } from "./similarApi";
+import type { SimilarEntry, SimilarGroup } from "../../api/similar";
 
 /** One set of entries that look like the same thing, side by side. */
 export function SimilarGroupCards(props: {

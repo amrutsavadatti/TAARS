@@ -1,6 +1,6 @@
 import { EditableItem } from "../EditableItem/EditableItem";
 import { CHUNK_FIELDS } from "../EditableItem/fields";
-import type { LeftOver, Wording } from "./similarApi";
+import type { LeftOver, Wording } from "../../api/similar";
 
 function say(w: Wording) {
   const end = w.is_current ? "now" : (w.end_date ?? "?");

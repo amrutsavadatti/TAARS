@@ -1,4 +1,4 @@
-import type { Field } from "./profileApi";
+import type { Field } from "../../api/profile";
 
 /** One answer and its Share switch. */
 export function FieldRow(props: {

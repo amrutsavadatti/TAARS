@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { SimilarEntries } from "./SimilarEntries";
-import type { LeftOver, SimilarEntry, SimilarGroup } from "./similarApi";
+import type { LeftOver, SimilarEntry, SimilarGroup } from "../../api/similar";
 import { server } from "../../test/server";
 
 const entry = (n: number, extra: Partial<SimilarEntry> = {}): SimilarEntry => ({
@@ -152,4 +152,14 @@ test("the text around a left-out entry can be corrected and then passed", async 
     ["/api/v1/similar/sections/checked", { fact_id: "f2" }],
   ]);
   expect(screen.queryByText(/Text to check/)).toBeNull();
+});
+
+test("sent here to settle, it opens without another click", async () => {
+  server({ [LIST]: [[200, [GROUP]]], [TEXTS]: none(1) });
+  const opened = vi.fn();
+
+  render(<SimilarEntries refreshKey="" openNow onOpened={opened} />);
+
+  expect(await screen.findByText("1 of 1")).toBeTruthy();
+  expect(opened).toHaveBeenCalled();
 });

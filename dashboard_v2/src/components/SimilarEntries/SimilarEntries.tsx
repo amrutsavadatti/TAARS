@@ -10,7 +10,7 @@ import {
   markChecked,
   type SimilarEntry,
   type SimilarGroup,
-} from "./similarApi";
+} from "../../api/similar";
 
 const use = (entry: SimilarEntry, change: object) =>
   changeItem(entry.document_id, "facts", entry.id, change);
@@ -26,6 +26,9 @@ export function SimilarEntries(props: {
   onChanged?: () => void;
   /** Told when this takes over the screen, so the rest can step aside. */
   onOpenChange?: (open: boolean) => void;
+  /** Open straight away, without waiting for the button. */
+  openNow?: boolean;
+  onOpened?: () => void;
 }) {
   const { refreshKey, documentId, onChanged, onOpenChange } = props;
   const [open, setOpen] = useState(false);
@@ -52,6 +55,16 @@ export function SimilarEntries(props: {
   }, []);
 
   useEffect(() => void load(), [load, refreshKey]);
+
+  // Once there is something to show.
+  const found = groups.length + leftOvers.length;
+  useEffect(() => {
+    if (!props.openNow || !found) return;
+    setOpen(true);
+    setIndex(0);
+    onOpenChange?.(true);
+    props.onOpened?.();
+  }, [props.openNow, found]);
 
   async function changed() {
     await load();

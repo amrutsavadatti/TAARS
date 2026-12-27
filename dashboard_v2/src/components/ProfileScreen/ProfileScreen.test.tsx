@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Field } from "./profileApi";
+import type { Field } from "../../api/profile";
 import { ProfileScreen } from "./ProfileScreen";
 
 const field = (key: string, label: string, extra: Partial<Field> = {}): Field => ({

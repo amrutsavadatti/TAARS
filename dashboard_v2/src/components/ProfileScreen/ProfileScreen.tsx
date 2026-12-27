@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { type Field, loadProfile, type Profile, saveProfile } from "./profileApi";
+import { type Field, loadProfile, type Profile, saveProfile } from "../../api/profile";
 import { Tabs } from "../Tabs/Tabs";
 import { FieldRow } from "./FieldRow";
 

@@ -1,4 +1,4 @@
-import { request } from "../../api/client";
+import { request } from "./client";
 
 export interface Answer {
   id: string;

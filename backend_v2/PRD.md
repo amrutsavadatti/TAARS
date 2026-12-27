@@ -593,3 +593,4 @@ Keys are stored hashed, so an existing chat key can't be shown. The app makes a 
 | 2026-12-27 | Conflict detection moves forward as similar entries the owner decides on (section 14) |
 | 2026-12-27 | Dashboard restyle agreed (C30): look and sidebar, then Home and Documents, then Profile, Answers and Review |
 | 2026-12-27 | Forms are split into steps, tabs and one-at-a-time views (C31) |
+| 2026-12-27 | The dashboard opens on a Home page listing what needs the owner's attention (section 14) |

@@ -1,5 +1,5 @@
-import { request } from "../../api/client";
-import type { Chunk, Fact } from "../../api/documents";
+import { request } from "./client";
+import type { Chunk, Fact } from "./documents";
 
 export interface SimilarEntry extends Fact {
   document_id: string;

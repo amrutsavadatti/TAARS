@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnswersScreen } from "../AnswersScreen/AnswersScreen";
 import { type Account, ApiError, logout, me, whenSignedOut } from "../../api/client";
 import { DocumentsScreen } from "../DocumentsScreen/DocumentsScreen";
+import { type Destination, HomeScreen } from "../HomeScreen/HomeScreen";
 import { ChatPreview } from "../ChatPreview/ChatPreview";
 import { ProfileScreen } from "../ProfileScreen/ProfileScreen";
 import { SignIn } from "../SignIn/SignIn";
@@ -13,15 +14,17 @@ type State =
   | { kind: "signedIn"; account: Account }
   | { kind: "error"; message: string };
 
-const TABS = ["Profile", "Documents", "Answers", "Widget"] as const;
+const TABS = ["Home", "Profile", "Documents", "Answers", "Widget"] as const;
 type Tab = (typeof TABS)[number];
-const ICONS: Record<Tab, string> = { Profile: "👤", Documents: "📄", Answers: "💬", Widget: "🧩" };
+const ICONS: Record<Tab, string> = { Home: "🏠", Profile: "👤", Documents: "📄", Answers: "💬", Widget: "🧩" };
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [signOutError, setSignOutError] = useState("");
-  const [tab, setTab] = useState<Tab>("Profile");
-  const [opened, setOpened] = useState<Tab[]>(["Profile"]);
+  const [tab, setTab] = useState<Tab>("Home");
+  const [opened, setOpened] = useState<Tab[]>(["Home"]);
+  // Where Home last sent the owner, until that screen has acted on it.
+  const [destination, setDestination] = useState<Destination | null>(null);
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -52,6 +55,16 @@ export function App() {
     }
   }
 
+  function show(name: Tab) {
+    setTab(name);
+    setOpened((seen) => (seen.includes(name) ? seen : [...seen, name]));
+  }
+
+  function go(next: Destination) {
+    setDestination(next);
+    show(next.to === "profile" ? "Profile" : next.to === "answers" ? "Answers" : "Documents");
+  }
+
   if (state.kind === "loading") return <p className="status">Loading…</p>;
   if (state.kind === "error") {
     return (
@@ -76,10 +89,7 @@ export function App() {
               key={name}
               className="tab"
               aria-current={tab === name ? "page" : undefined}
-              onClick={() => {
-                setTab(name);
-                setOpened((seen) => (seen.includes(name) ? seen : [...seen, name]));
-              }}
+              onClick={() => show(name)}
             >
               <span aria-hidden="true">{ICONS[name]}</span>
               {name}
@@ -94,17 +104,29 @@ export function App() {
       <main className="page">
         {signOutError && <p role="alert">{signOutError}</p>}
         {/* Hidden, not removed, so unsaved work survives a look at another tab. */}
-        <div hidden={tab !== "Profile"}>
-          <ProfileScreen />
+        <div hidden={tab !== "Home"}>
+          <HomeScreen name={state.account.name} active={tab === "Home"} onGo={go} />
         </div>
+        {opened.includes("Profile") && (
+          <div hidden={tab !== "Profile"}>
+            <ProfileScreen />
+          </div>
+        )}
         {opened.includes("Documents") && (
           <div hidden={tab !== "Documents"}>
-            <DocumentsScreen />
+            <DocumentsScreen
+              destination={destination}
+              onArrived={() => setDestination(null)}
+            />
           </div>
         )}
         {opened.includes("Answers") && (
           <div hidden={tab !== "Answers"}>
-            <AnswersScreen active={tab === "Answers"} />
+            <AnswersScreen
+              active={tab === "Answers"}
+              showGaps={destination?.to === "answers"}
+              onArrived={() => setDestination(null)}
+            />
           </div>
         )}
         {opened.includes("Widget") && (

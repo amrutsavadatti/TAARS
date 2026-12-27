@@ -16,7 +16,12 @@ export function server(replies: Record<string, Reply[]>) {
   return fake;
 }
 
-export const emptyProfile = (): Record<string, Reply[]> => ({
+/** An owner with nothing yet: what Home asks for, and then the profile. */
+export const emptyDashboard = (): Record<string, Reply[]> => ({
+  "GET /api/v1/documents": [[200, []]],
+  "GET /api/v1/similar": [[200, []]],
+  "GET /api/v1/similar/sections": [[200, []]],
+  "GET /api/v1/gaps": [[200, []]],
   "GET /api/v1/profile": [[200, { fields: [] }]],
   "GET /api/v1/settings": [[200, { answer_logistics: false }]],
 });

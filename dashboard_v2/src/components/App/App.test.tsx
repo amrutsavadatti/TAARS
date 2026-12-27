@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { request } from "../../api/client";
-import { emptyProfile, type Reply, server } from "../../test/server";
+import { emptyDashboard, type Reply, server } from "../../test/server";
 
 const account = { name: "Maya Example", email: "maya@example.com" };
 const signedOut: Reply = [401, { detail: "Sign in first." }];
@@ -28,7 +28,7 @@ test("a signed-out visitor sees only the sign-in screen", async () => {
 
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
-  expect(screen.queryByText("Your profile")).toBeNull();
+  expect(screen.queryByText("Needs your attention")).toBeNull();
 });
 
 test("signing in shows the dashboard and signing out hides it", async () => {
@@ -36,12 +36,12 @@ test("signing in shows the dashboard and signing out hides it", async () => {
     "GET /api/v1/me": [signedOut],
     "POST /api/v1/login": [[200, account]],
     "POST /api/v1/logout": [[204]],
-    ...emptyProfile(),
+    ...emptyDashboard(),
   });
   render(<App />);
 
   await typeAndSubmit("made-up-password-1");
-  expect(await screen.findByRole("heading", { name: "Your profile" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Needs your attention" })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
@@ -68,8 +68,8 @@ test("a wrong password says why and stays on the sign-in screen", async () => {
 test("a login that ends on any request returns to the sign-in screen", async () => {
   server({
     "GET /api/v1/me": [[200, account]],
-    "GET /api/v1/documents": [signedOut],
-    ...emptyProfile(),
+    ...emptyDashboard(),
+    "GET /api/v1/documents": [[200, []], signedOut],
   });
   render(<App />);
   await screen.findByRole("button", { name: "Sign out" });
@@ -83,7 +83,7 @@ test("a failed sign-out says the visitor is still signed in", async () => {
   server({
     "GET /api/v1/me": [[200, account]],
     "POST /api/v1/logout": [[500]],
-    ...emptyProfile(),
+    ...emptyDashboard(),
   });
   render(<App />);
 

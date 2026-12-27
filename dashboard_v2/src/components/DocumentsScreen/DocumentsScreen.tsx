@@ -1,5 +1,6 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { deleteDocument, type Document, listDocuments, uploadDocument } from "../../api/documents";
+import type { Destination } from "../HomeScreen/HomeScreen";
 import { ReviewScreen } from "../ReviewScreen/ReviewScreen";
 import { SimilarEntries } from "../SimilarEntries/SimilarEntries";
 
@@ -15,7 +16,13 @@ function stage(document: Document): string {
 
 const isPending = (d: Document) => d.status === "queued" || d.status === "running";
 
-export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
+export function DocumentsScreen(props: {
+  pollMs?: number;
+  /** A file to review, or the similar entries to settle, asked for from elsewhere. */
+  destination?: Destination | null;
+  onArrived?: () => void;
+}) {
+  const { pollMs = 2000, destination, onArrived } = props;
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [listError, setListError] = useState("");
   const [uploading, setUploading] = useState("");
@@ -24,6 +31,7 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
   const [confirming, setConfirming] = useState("");
   const [reviewing, setReviewing] = useState("");
   const [settling, setSettling] = useState(false);
+  const [wantsSettle, setWantsSettle] = useState(false);
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -40,6 +48,14 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
   }, []);
 
   useEffect(() => void refresh(), [refresh]);
+
+  useEffect(() => {
+    if (destination?.to !== "review" && destination?.to !== "settle") return;
+    setReviewing(destination.to === "review" ? destination.id : "");
+    setWantsSettle(destination.to === "settle");
+    setSettling(false);
+    onArrived?.();
+  }, [destination, onArrived]);
 
   // Ask again for as long as something is still being processed. Each reply, or
   // failure, sets state, which schedules the next one.
@@ -106,6 +122,8 @@ export function DocumentsScreen({ pollMs = 2000 }: { pollMs?: number }) {
         <SimilarEntries
           refreshKey={documents.map((d) => `${d.id} ${d.status} ${d.approved_at}`).join()}
           onOpenChange={setSettling}
+          openNow={wantsSettle}
+          onOpened={() => setWantsSettle(false)}
         />
       )}
       <div hidden={settling}>

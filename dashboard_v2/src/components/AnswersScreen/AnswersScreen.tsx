@@ -8,7 +8,7 @@ import {
   type Gap,
   listAnswers,
   listGaps,
-} from "./answersApi";
+} from "../../api/answers";
 import { Pager } from "../Pager/Pager";
 import { Tabs } from "../Tabs/Tabs";
 import { AnswerForm, type Draft } from "./AnswerForm";
@@ -17,7 +17,13 @@ import { usePager } from "../Pager/usePager";
 const EMPTY: Draft = { question: "", answer: "" };
 type Tab = "gaps" | "saved";
 
-export function AnswersScreen({ active = true }: { active?: boolean }) {
+export function AnswersScreen(props: {
+  active?: boolean;
+  /** Set when the owner came to answer what's waiting. */
+  showGaps?: boolean;
+  onArrived?: () => void;
+}) {
+  const { active = true, showGaps, onArrived } = props;
   const [answers, setAnswers] = useState<Answer[] | null>(null);
   const [gaps, setGaps] = useState<Gap[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -38,6 +44,12 @@ export function AnswersScreen({ active = true }: { active?: boolean }) {
       setError((failure as Error).message);
     }
   }, []);
+
+  useEffect(() => {
+    if (!showGaps) return;
+    setTab("gaps");
+    onArrived?.();
+  }, [showGaps, onArrived]);
 
   // Visitors may have asked something since this tab was last looked at.
   useEffect(() => {

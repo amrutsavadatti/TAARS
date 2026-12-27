@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../App/App";
-import { emptyProfile, server } from "../../test/server";
+import { emptyDashboard, server } from "../../test/server";
 
 const script = () => document.querySelector<HTMLScriptElement>("script[data-api-key]");
 
@@ -15,7 +15,7 @@ test("the widget is loaded only while signed in, without a real key", async () =
   server({
     "GET /api/v1/me": [[200, { name: "Maya Example", email: "maya@example.com" }]],
     "POST /api/v1/logout": [[204]],
-    ...emptyProfile(),
+    ...emptyDashboard(),
   });
   render(<App />);
   await screen.findByRole("button", { name: "Sign out" });
